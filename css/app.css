@@ -267,3 +267,6 @@ label.labelled { display: flex; flex-direction: column; gap: 6px; } label.labell
 .block .side { position: absolute; width: 3px; border-radius: 1.5px; background: var(--feed); } .block .side.left { left: 3px; } .block .side.right { right: 3px; }
 @container (max-width: 50px) { .block .words, .block .mark { display: none; } }
 .adding .today { margin-right: auto; }
+
+/* A note to read, and to copy from. */
+.whole-note { font-size: 1.375rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }

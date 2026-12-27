@@ -5,6 +5,7 @@ import { pictureOf } from './bits.js';
 import { app } from './shell.js';
 import { markBadge } from './marks.js';
 import { openEditor } from './editor.js';
+import { openEntry } from './note.js';
 import { tracksSleep } from './prefs.js';
 import {
   HOUR, MINUTE, SIDES, clock, clockDigits, duration, elapsed, feedingTime, hourMarks, isRunning, isSpan, label, laneOf, lastSide, layoutLane, nappyName, newEntry, spoken,
@@ -105,7 +106,7 @@ function block({ entry, top, bottom, column, columns, clippedStart, clippedEnd }
     const starts = Math.min(share(it.start), 82);
     return (it.end ?? now) > from + top && put(h('i', { class: `side ${it.side === 'LEFT' ? 'left' : 'right'}`, key: i }), { top: `${starts}%`, height: `${Math.max(share(it.end ?? now) - starts, 14)}%` });
   }) : [];
-  return put(h('button', { class: name, key: entry.id, 'aria-label': `${spoken(entry, now, mark?.name)}. Edit`, onclick: () => openEditor(app.log.entries.find((it) => it.id === entry.id) ?? entry) },
+  return put(h('button', { class: name, key: entry.id, 'aria-label': `${spoken(entry, now, mark?.name)}. Edit`, onclick: () => openEntry(entry) },
     sides,
     h('span', { class: entry.kind === 'NAPPY' ? 'pictures solid' : 'pictures' }, entry.wet && entry.dirty && icon('droplet', 'wet', 'tiny'), icon(picture, tint, 'tiny')),
     h('span', { class: 'words' }, put(h('b', null, first), { webkitLineClamp: lines }), roomy && second && h('span', null, second)),
