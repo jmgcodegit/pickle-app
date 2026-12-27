@@ -28,3 +28,4 @@
 .slot .word.first { justify-content: flex-start; align-self: flex-start; } .slot .word.last { justify-content: flex-end; align-self: flex-end; }
 
 .table.counts { font-size: min(1rem, 4.5vw); } .table.counts > div { grid-template-columns: 1.5fr; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.slot.picked .number { color: var(--text); font-weight: 600; }

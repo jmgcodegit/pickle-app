@@ -7,7 +7,7 @@
  */
 const FILES = {
   "css/app.css": "HmJw3/mHR/zhQ6xD",
-  "css/stats.css": "WbFFQZN5nsfZU1Gh",
+  "css/stats.css": "2qJxId5VmM3qqwLh",
   "fonts/atkinson.woff2": "CqGc5JPY/QZUMuS9",
   "icons/icon-180.png": "1JE+TKuhvdjcVL2c",
   "icons/icon-192.png": "DfTEnSMr/IvKARIl",
@@ -31,7 +31,7 @@ const FILES = {
   "js/store.js": "71vy4TOAFMB+ynZA",
   "js/ui/bits.js": "NhoUPTV5gyhQqFmd",
   "js/ui/camera.js": "oJ7puN4e2B+GZ57W",
-  "js/ui/charts.js": "ifgCrKDLpGODHdiz",
+  "js/ui/charts.js": "yxO4lMdoMCHi6vjA",
   "js/ui/dom.js": "zCuvcatr9zSkbh/L",
   "js/ui/early.js": "I5e+MWLaWfnpFrBj",
   "js/ui/editor.js": "yF6MdyqakJpr+ITa",
