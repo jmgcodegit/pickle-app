@@ -3,6 +3,7 @@ import { h } from './dom.js';
 import { icon } from './pictures.js';
 import { pill } from './bits.js';
 import { app, openSheet } from './shell.js';
+import { typicalRow } from './typical.js';
 import { allGuides, alsoCallAmbulanceIf, askUrgentlyIf, callAmbulanceIf, dateOf, dayOfLife, guideFor, guideNotes, guideSources, guideWords, talkToSomeoneIf } from '../domain.js';
 
 const ROWS = [['feeds', 'Feeds', 'baby', 'feed'], ['wet', 'Wet nappies', 'droplet', 'wet'], ['poos', 'Poos', 'dirty', 'dirty'], ['sleep', 'Sleep', 'moon', 'sleep']];
@@ -29,6 +30,7 @@ export function openGuide(helpFirst = false) {
     return [h('div', { class: 'body' },
       h('h1', { class: 'large-title' }, 'What to expect'),
       fold('help', 'When to get help', 'What to look for, and who to call.', help),
+      typicalRow(),
       h('p', { class: 'muted' }, guideWords.rough),
       guide && [h('h2', { class: 'title' }, `${guide.age} (now)`), guideRows(guide, day, true)],
       h('h2', { class: 'title' }, guide ? 'Other ages' : 'Every age'),
@@ -41,7 +43,7 @@ export function openGuide(helpFirst = false) {
   sheet.dialog.classList.add('legible');
 }
 
-const away = (title, url, about) => h('a', { class: 'away', href: url, target: '_blank', rel: 'noopener noreferrer' }, h('span', null, title, about && h('small', { class: 'muted small' }, about)), icon('external-link', 'muted', 'small'));
+export const away = (title, url, about) => h('a', { class: 'away', href: url, target: '_blank', rel: 'noopener noreferrer' }, h('span', null, title, about && h('small', { class: 'muted small' }, about)), icon('external-link', 'muted', 'small'));
 const call = (number, name = number) => h('a', { class: 'pill', href: `tel:${number.replaceAll(' ', '')}` }, `Call ${name}`);
 const reasons = (title, list) => h('div', { class: 'stack' }, h('h3', null, title), h('ul', { class: 'reasons' }, list.map((it) => h('li', null, it))));
 

@@ -5,7 +5,9 @@ import { badge, bigDuration, pill } from './bits.js';
 import { app, go, refresh, tell } from './shell.js';
 import { ribbon } from './ribbon.js';
 import { guideRows, openGuide } from './guide.js';
+import { typicalRow } from './typical.js';
 import { openEditor } from './editor.js';
+import { openAsk } from './ask.js';
 import { barChart, sign } from './charts.js';
 import { seen, tracksSleep } from './prefs.js';
 import {
@@ -58,6 +60,7 @@ function view() {
       averageCard(averages, sleep),
       charts(all),
       h('div', { class: 'row', key: 'send' }, navigator.share && pill('Share as text', share, { icon: 'share-2', main: true, wide: true }), pill('Copy', copy, { icon: 'copy' })),
+      pill('Ask an AI', openAsk, { icon: 'sparkles' }),
     ],
     usual(now, today, all),
     !all.isEmpty && finer(sums, sleep, averages),
@@ -140,7 +143,7 @@ function usual(now, today, { lastDay, sleep }) {
     guide && guideRows(guide, dayOfLife(baby, today), false),
     guide && h('p', { class: 'muted small' }, `${lastDay.isEmpty || !(sleep || lastDay.feeds + lastDay.nappies) ? 'Nothing logged in the last 24 hours.' : `Logged in the last 24 hours: ${countsInWords(lastDay, sleep)}.`} The app only knows what was logged, so that may not be everything.`),
     h('div', { class: 'stack' }, (!baby.born || baby.born > today) && pill(baby.born ? 'Change birth date' : 'Add birth date', () => go('settings')),
-      pill('When to get help', () => openGuide(true)), pill(guide ? 'More detail and other ages' : 'See every age', () => openGuide())));
+      pill('When to get help', () => openGuide(true)), pill(guide ? 'More detail and other ages' : 'See every age', () => openGuide()), typicalRow()));
 }
 
 function finer(sums, sleep, averages) {

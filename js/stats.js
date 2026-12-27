@@ -133,7 +133,10 @@ export function records(entries, now) {
     }
   }
 
-  return { first, stretch, averages, bars }
+  /** Between feeds, as in `averages`, for the gaps that end within `moments`. */
+  const gapsIn = (moments) => meanGap(feedGaps, moments)
+
+  return { first, stretch, averages, bars, gapsIn }
 }
 
 // ---- In words ----

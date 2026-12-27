@@ -6,18 +6,18 @@
   --background: #131116; --surface: #1d1a21; --high: #29252f; --outline: #3b3642; --text: #e0d5d3; --muted: #a0949b;
   --accent: #d8a0a8; --on-accent: #2b181c; --feed: #d9a0a5; --bottle: #dfbc8e; --sleep: #9a9cc8; --wet: #8fb5b5; --dirty: #ac976b; --note: #b5ada8;
   --danger: #d98880; --feed-fill: #7d535d; --on-feed-fill: #f3e2e1; --elephant: #a9a2b8; --ear: #d8a0a8; --eye: #1d1a21;
-  --bar: var(--background);
+  --bar: var(--background); --overdue: #f0a24f;
 }
 :root[data-colours='ember'] {
   --background: #000; --surface: #0e0807; --high: #1a0f0c; --outline: #2e1b16; --text: #b87660; --muted: #96604f;
   --accent: #a8604c; --on-accent: #120805; --feed: #b0644f; --bottle: #a8714a; --sleep: #955f70; --wet: #8c6a55; --dirty: #8f6a35; --note: #8c6858;
-  --danger: #b0523f; --feed-fill: #55291d; --on-feed-fill: #d08a72; --elephant: #744a3d; --ear: #a8604c; --eye: #0e0807;
+  --danger: #b0523f; --overdue: #d98a3a; --feed-fill: #55291d; --on-feed-fill: #d08a72; --elephant: #744a3d; --ear: #a8604c; --eye: #0e0807;
 }
 :root[data-colours='day'] {
   color-scheme: light;
   --background: #f7f2f1; --surface: #fffcfb; --high: #f0e7e7; --outline: #dcd0d1; --text: #332c33; --muted: #6e636b;
   --accent: #9c5460; --on-accent: #fff; --feed: #9f505d; --bottle: #8f5a31; --sleep: #5e60a0; --wet: #386e6e; --dirty: #80602e; --note: #6f6560;
-  --danger: #a8443c; --feed-fill: #9c5460; --on-feed-fill: #fff; --elephant: #9f97b1; --ear: #e0aeb5; --eye: #332c33;
+  --danger: #a8443c; --overdue: #a85a00; --feed-fill: #9c5460; --on-feed-fill: #fff; --elephant: #9f97b1; --ear: #e0aeb5; --eye: #332c33;
   /* The clock and battery above a home-screen app are always white. */
   --bar: #6b4650;
 }
@@ -115,7 +115,7 @@ nav .say .icon { width: 28px; height: 28px; }
 .since .last { display: flex; align-items: flex-end; } .since .last > div { flex: 1; padding-bottom: 8px; }
 .since .elephant { margin: 0 4px -6px 0; }
 .next { font-weight: 600; color: var(--accent); }
-.due.strong { color: var(--accent); }
+.due.strong { color: var(--overdue); }
 .welcome { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 8px 24px; }
 .timer { background: var(--surface); border-radius: 32px; padding: 18px; display: flex; flex-direction: column; gap: 16px; }
 .timer .top { display: flex; align-items: center; } .timer .top > div { flex: 1; min-width: 0; padding-left: 4px; }
