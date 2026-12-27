@@ -6,7 +6,7 @@
  * nothing is being typed (js/ui/update.js), and then the page starts afresh, so old and new files never meet.
  */
 const FILES = {
-  "css/app.css": "5Cuoui7QgkLY6+aH",
+  "css/app.css": "HmJw3/mHR/zhQ6xD",
   "css/stats.css": "WbFFQZN5nsfZU1Gh",
   "fonts/atkinson.woff2": "CqGc5JPY/QZUMuS9",
   "icons/icon-180.png": "1JE+TKuhvdjcVL2c",
@@ -36,12 +36,12 @@ const FILES = {
   "js/ui/early.js": "I5e+MWLaWfnpFrBj",
   "js/ui/editor.js": "yF6MdyqakJpr+ITa",
   "js/ui/gap.js": "U1to1ArBt3j+x8E9",
-  "js/ui/grid.js": "KtEwONCfEGz7b10f",
+  "js/ui/grid.js": "wasVpcJQsFGbYRcd",
   "js/ui/guide.js": "Ij9l9zxZhknB5kXA",
   "js/ui/install.js": "uJLTaHnYPiSB7DX3",
   "js/ui/join.js": "HkYzk57+fE9k7haR",
   "js/ui/marks.js": "ef2uOwdGuprltIro",
-  "js/ui/now.js": "XISveNLBvgFCZ0Xo",
+  "js/ui/now.js": "GuNekm54bTK+HnOW",
   "js/ui/pictures.js": "lhbMUX9gM5oCPwzR",
   "js/ui/prefs.js": "xXpucmPCyZen0IjH",
   "js/ui/pretend.js": "JcFNbT0VV8FhrcNO",

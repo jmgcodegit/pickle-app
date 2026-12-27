@@ -114,13 +114,13 @@ function forgotten(entry, present, after, question, lengths) {
 
 function tiles(log, present, feed, sleep) {
   const next = suggestedSide(log.entries, present);
-  const tile = (words, pictures, onclick, said) => h('button', { class: words === 'Note' && (sleep || tracksSleep()) ? 'tile note' : 'tile', onclick, 'aria-label': said }, h('span', { class: 'icons' }, pictures.map(([name, tint]) => icon(name, tint))), words);
+  const tile = (words, pictures, onclick, said, more = '') => h('button', { class: words === 'Note' && (sleep || tracksSleep()) ? 'tile note' : `tile ${more}`.trim(), onclick, 'aria-label': said }, h('span', { class: 'icons' }, pictures.map(([name, tint]) => icon(name, tint))), words);
   const nappy = (words, wet, dirty) => tile(words, [wet && ['droplet', 'wet'], dirty && ['dirty', 'dirty']].filter(Boolean), () => perform({ type: 'logNappy', wet, dirty }), `${words} nappy`);
   return h('div', { class: 'tiles' },
     h('div', { class: 'seamed' }, SIDES.map((side) => sideTile(side, feed, next))),
     !sleep && !tracksSleep() ? [
-      h('div', { class: 'seamed nappies large', key: 'nappies' }, nappy('Wet', true, false), nappy('Dirty', false, true), nappy('Mixed', true, true)),
-      h('div', { class: 'row', key: 'others' }, tile('Bottle', [['milk', 'bottle']], openBottle), tile('Note', [['notebook-pen', 'note']], openNote))]
+      h('div', { class: 'row', key: 'others' }, tile('Bottle', [['milk', 'bottle']], openBottle, null, 'wide'), tile('Note', [['notebook-pen', 'note']], openNote)),
+      h('div', { class: 'seamed nappies large', key: 'nappies' }, nappy('Wet', true, false), nappy('Dirty', false, true), nappy('Mixed', true, true))]
     : [h('div', { class: 'row', key: 'first' },
       sleep ? tile('Awake', [['sun', 'sleep']], () => perform({ type: 'stopSleep' })) : tile('Sleep', [['moon', 'sleep']], () => perform({ type: 'startSleep' })),
       tile('Bottle', [['milk', 'bottle']], openBottle)),

@@ -52,6 +52,20 @@ function add(event, kind, { from, to }) {
   openEditor(newEntry(app.log.entries, kind, at, Date.now()), true);
 }
 
+/** The lanes' shares are those in css/app.css. */
+function laneWidth(lane) {
+  const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const all = Math.min(document.getElementById('page')?.clientWidth ?? 428, 40 * root) - 32 + 20 - 2.9 * root;
+  const shares = lanes().length < LANES.length ? { FEED: 1.5, NAPPY: 1.45, NOTE: 1.35 } : { SLEEP: 1, FEED: 1.52, NAPPY: 1.46, NOTE: 1.18 };
+  return (all * shares[lane]) / Object.values(shares).reduce((sum, it) => sum + it, 0);
+}
+
+const pen = document.createElement('canvas').getContext('2d');
+function widthOf(text) {
+  pen.font = `500 ${parseFloat(getComputedStyle(document.documentElement).fontSize) * .765}px Atkinson, system-ui, sans-serif`;
+  return pen.measureText(text.replace(/\d/g, '0')).width; // Digits are all as wide as each other there.
+}
+
 /** How tall a line of the words in a block is, at the size she has chosen for her phone. */
 const line = () => parseFloat(getComputedStyle(document.documentElement).fontSize) * .765 * 1.3;
 const minutes = (millis) => Math.round(millis / MINUTE);
@@ -62,19 +76,24 @@ function words(entry, now) {
     case 'SLEEP': return [duration(elapsed(entry, now)), isRunning(entry) ? `from ${clockDigits(entry.start)}` : clockDigits(entry.start)];
     case 'BREAST': {
       const sides = SIDES.filter((side) => feedingTime(entry, now, side) >= MINUTE / 2).map((side) => `${label(side)[0]} ${minutes(feedingTime(entry, now, side))}`).join(' · ');
-      return [sides || label(lastSide(entry) ?? 'LEFT'), clock(entry.start)];
+      const what = sides || label(lastSide(entry) ?? 'LEFT');
+      return [[`${clockDigits(entry.start)} · ${what}`, what], clock(entry.start), what];
     }
-    case 'BOTTLE': return [entry.amountMl ? `${entry.amountMl} ml` : 'Bottle', clock(entry.start)];
-    case 'NAPPY': return [entry.stool ? label(entry.stool) : nappyName(entry), clock(entry.start)];
+    case 'BOTTLE': { const what = entry.amountMl ? `${entry.amountMl} ml` : 'Bottle'; return [[`${clockDigits(entry.start)} · ${what}`, what], clock(entry.start), what]; }
+    case 'NAPPY': return [[entry.stool && `${nappyName(entry)} · ${label(entry.stool).toLowerCase()}`, entry.stool && label(entry.stool), nappyName(entry)].filter(Boolean), clock(entry.start), entry.stool ? label(entry.stool) : nappyName(entry)];
     default: return [entry.note?.trim() || 'Note', null];
   }
 }
 
 function block({ entry, top, bottom, column, columns, clippedStart, clippedEnd }, from, now, who) {
   const tall = down(bottom - top);
-  const [first, second] = words(entry, now);
   const mark = who.of(entry);
   const roomy = tall >= 62;
+  const marked = mark && (roomy || (entry.kind === 'NAPPY' && !(entry.wet && entry.dirty))) && columns === 1;
+  const [says, second, short] = words(entry, now);
+  // The longest that fits, as on Android. With a line of its own for the time, the first needn't repeat it.
+  const room = laneWidth(laneOf(entry.kind)) / columns - (entry.kind === 'BREAST' ? 41 : 33) - (entry.wet && entry.dirty ? 17 : 0) - (marked && !roomy ? 22 : 0);
+  const first = roomy && short ? short : Array.isArray(says) ? says.find((it) => widthOf(it) <= room) ?? says.at(-1) : says;
   const [picture, tint] = pictureOf(entry);
   // Whole lines of a note, or the last would be cut through.
   const lines = entry.kind === 'NOTE' ? String(Math.max(1, Math.floor((tall - 8) / line()))) : '';
@@ -89,7 +108,7 @@ function block({ entry, top, bottom, column, columns, clippedStart, clippedEnd }
     sides,
     h('span', { class: entry.kind === 'NAPPY' ? 'pictures solid' : 'pictures' }, entry.wet && entry.dirty && icon('droplet', 'wet', 'tiny'), icon(picture, tint, 'tiny')),
     h('span', { class: 'words' }, put(h('b', null, first), { webkitLineClamp: lines }), roomy && second && h('span', null, second)),
-    mark && (roomy || (entry.kind === 'NAPPY' && !(entry.wet && entry.dirty))) && columns === 1 && markBadge(mark, false)),
+    marked && markBadge(mark, false)),
   { top: px(down(top) + 1), height: px(tall - 2), left: `${(column / columns) * 100}%`, width: `calc(${100 / columns}% - 3px)` });
 }
 
