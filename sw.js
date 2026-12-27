@@ -18,7 +18,7 @@ const FILES = {
   "index.html": "zx2phA9AqMjoLMgh",
   "js/app.js": "hX+i3dPsJ7tzxfYm",
   "js/ask.js": "Bt9B5hQyrXK8JGCY",
-  "js/comfort.js": "Mxk55mKWcu7KyotP",
+  "js/comfort.js": "xqL4oR+K/FIzm69g",
   "js/domain.js": "HZuzcA9Qgjb9miSl",
   "js/format.js": "xNqebUk64WO/SpHP",
   "js/guide.js": "GesN7UcuVmmqPcxZ",
