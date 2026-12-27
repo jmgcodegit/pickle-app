@@ -1,0 +1,30 @@
+/* The Summary's periods, averages and bars. The colours are the ones of css/app.css. */
+.periods { display: flex; flex-direction: column; gap: 8px; }
+.periods .choice { flex: 1 1 0; min-width: min-content; padding-inline: 4px; font-size: min(.882rem, 5vw); }
+
+/* Large letters on a small phone stop growing where they would be cut off. */
+.numbers.three { grid-template-columns: repeat(3, auto); justify-content: space-between; column-gap: 8px; }
+.numbers.three b { font-size: min(2.35rem, 13vw); }
+.numbers.three span { font-size: min(1rem, 4.6vw); } .numbers.three .icon { width: min(1.41rem, 6vw); height: min(1.41rem, 6vw); }
+.numbers .whole { grid-column: 1 / -1; }
+
+.averages .first { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.4rem, 1fr)); gap: 16px 14px; } .average:first-child { grid-column: 1 / -1; }
+.average > * { display: block; } .average b { font-size: 2.35rem; line-height: 1.15; white-space: nowrap; } .average b small { font-size: .55em; }
+.average .label { display: flex; align-items: center; gap: 6px; font-weight: 500; color: var(--muted); }
+/* What is too long for one line gets a second. */
+.more > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 8px 0; border-top: 1px solid var(--outline); font-size: .882rem; } .more dt { color: var(--muted); }
+
+.charts { gap: 22px; }
+.chart { display: flex; flex-direction: column; gap: 6px; } .chart h3 { color: var(--text); }
+.chart .heading { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.chart .reading { margin-left: auto; text-align: right; color: var(--muted); font-size: .882rem; } .chart .reading b { color: var(--text); font-size: 1.06rem; padding-left: 4px; }
+.plot { display: flex; border-radius: 8px; cursor: pointer; }
+.slot { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; border-radius: 6px; } .slot.picked { background: var(--high); }
+.slot .space { height: 60px; width: 100%; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--outline); padding-inline: 1px; }
+.bar { display: block; width: 100%; max-width: 24px; background: currentColor; border-radius: 4px 4px 0 0; }
+/* Hollow while its day isn't over. */
+.bar.open { background: color-mix(in srgb, currentColor 25%, transparent); border: 1.5px solid currentColor; border-bottom: 0; }
+.slot .word { position: relative; z-index: 1; height: 1.05rem; width: 0; display: flex; justify-content: center; white-space: nowrap; font-size: .706rem; line-height: 1.05rem; color: var(--muted); }
+.slot .word.first { justify-content: flex-start; align-self: flex-start; } .slot .word.last { justify-content: flex-end; align-self: flex-end; }
+
+.table.counts { font-size: min(1rem, 4.5vw); } .table.counts > div { grid-template-columns: 1.5fr; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
