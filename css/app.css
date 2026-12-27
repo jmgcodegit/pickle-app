@@ -136,6 +136,7 @@ nav .say .icon { width: 28px; height: 28px; }
 .tile.side b { font-size: 1.765rem; line-height: 1.2; } .tile.side span { font-size: .765rem; font-weight: 500; line-height: 1.38; }
 .tile.side .hint { border-radius: 99px; padding: 2px 10px; background: color-mix(in srgb, currentColor 16%, transparent); }
 .tile.side.next-side { background: var(--feed-fill); color: var(--on-feed-fill); }
+.tiles .nappies.large .tile { min-height: 92px; font-size: 1rem; }
 .tiles .note { flex: 0 0 calc(25% - 4px); } .tiles .nappies { flex: 1; }
 @media (max-height: 760px) { .tile { min-height: 64px; } .tile.side { min-height: 84px !important; } .since .big { font-size: 3.4rem; } .timer .elephant.medium { width: 72px; height: 72px; } }
 
@@ -159,7 +160,7 @@ nav .say .icon { width: 28px; height: 28px; }
 .mark.t2 { background: color-mix(in srgb, var(--wet) 26%, transparent); } .mark.t3 { background: color-mix(in srgb, var(--bottle) 26%, transparent); }
 .entry .mark { margin-top: 4px; }
 
-.day { position: sticky; top: 0; z-index: 5; background: var(--background); padding: 10px 0 8px; }
+.day { position: sticky; top: 0; z-index: 5; background: var(--background); padding: 10px 16px 8px; margin-inline: -16px; }
 .day .turn { display: flex; align-items: center; } .day .turn > div { flex: 1; text-align: center; }
 .list { padding-bottom: 96px; } .list li { list-style: none; }
 .empty { display: flex; align-items: center; gap: 16px; padding: 24px 4px; color: var(--muted); }
@@ -228,10 +229,40 @@ label.labelled { display: flex; flex-direction: column; gap: 6px; } label.labell
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 @media (orientation: landscape) and (max-height: 500px) { #page > .now { padding-bottom: 34px; } }
 .centred { text-align: center; } .line { display: block; } .banner .line { display: flex; }
-.adding { position: sticky; bottom: 12px; display: flex; justify-content: flex-end; margin-top: -96px; padding-top: 28px; pointer-events: none; } .adding .pill { width: auto; pointer-events: auto; padding-inline: 24px; border-radius: 18px; box-shadow: 0 4px 16px #0006; }
+.adding { position: sticky; z-index: 2; bottom: 12px; display: flex; justify-content: flex-end; gap: 12px; margin-top: -96px; padding-top: 28px; pointer-events: none; } .adding .pill { width: auto; pointer-events: auto; padding-inline: 24px; border-radius: 18px; box-shadow: 0 4px 16px #0006; }
 #page.days > div { min-height: 100%; display: flex; flex-direction: column; } #page.days .list, #page.days .empty { flex: 1; } #page.days .empty { align-items: flex-start; padding-bottom: 96px; }
 .pill.plain { justify-content: flex-start; }
 .understood .icon { vertical-align: -.2em; } .understood { min-height: 4.6rem; } .entry.got { background: var(--high); padding: 12px; }
 .badge.both .icon { width: .95rem; height: .95rem; } .badge.both { grid-auto-flow: column; gap: 0; }
 .table { display: flex; flex-direction: column; } .table > div { display: grid; grid-template-columns: 1.5fr 1fr 1.5fr 1fr 1fr; align-items: center; min-height: 48px; border-top: 1px solid var(--outline); } .table > div:first-child { border: 0; min-height: 32px; }
 .table span[role] { text-align: right; } .table span[role]:first-child { text-align: left; }
+
+/* The day by the hour. The page itself scrolls, under the day's name and the lanes'. */
+.lanes { display: grid; grid-template-columns: 2.9rem 1fr 1.52fr 1.46fr 1.18fr; margin-inline: -10px; }
+.lanes.three { grid-template-columns: 2.9rem 1.5fr 1.45fr 1.35fr; }
+.lanes.names { padding-top: 6px; font-size: .765rem; color: var(--muted); }
+.lanes.names > span { display: flex; align-items: center; gap: 4px; padding-left: 5px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.icon.tiny { width: 15px; height: 15px; flex: none; }
+.grid { position: relative; z-index: 0; margin-block: 14px 96px; font-size: .765rem; line-height: 1.3; }
+.grid .gutter { position: relative; color: var(--muted); }
+.grid .gutter > * { position: absolute; right: 7px; transform: translateY(-50%); white-space: nowrap; font-weight: 400; }
+.grid .gutter b { color: var(--accent); font-weight: 600; font-size: .85rem; }
+.grid .lane { position: relative; border-left: 1px solid color-mix(in srgb, var(--outline) 45%, transparent); z-index: 1; padding: 0; margin: 0 0 0 0; }
+.grid .rules { position: absolute; inset: 0 0 0 2.9rem; pointer-events: none; }
+.grid .rules i { position: absolute; left: 0; right: 0; height: 1px; background: color-mix(in srgb, var(--outline) 75%, transparent); }
+.grid .rules .present { height: 1.5px; background: var(--accent); z-index: 3; } .grid .rules .present::before { content: ''; position: absolute; left: -4px; top: -3.5px; width: 8px; height: 8px; border-radius: 4px; background: var(--accent); }
+.grid .rules { z-index: 0; } .grid .rules:has(.present) { z-index: auto; }
+.block { --tint: var(--sleep); position: absolute; margin-left: 2px; display: flex; align-items: center; gap: 4px; padding: 0 5px; min-height: 0; min-width: 0; border-radius: 8px; overflow: hidden; container-type: size;
+  text-align: left; color: var(--text); font-size: inherit; background: color-mix(in srgb, var(--tint) 27%, var(--background)); }
+.block.is-feed { --tint: var(--feed); padding: 0 9px; } .block.is-bottle { --tint: var(--bottle); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 50%, transparent); }
+.block.is-wet { --tint: var(--wet); } .block.is-dirty { --tint: var(--dirty); } .block.is-note { --tint: var(--note); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 50%, transparent); }
+.block.running { background: linear-gradient(color-mix(in srgb, var(--tint) 36%, var(--background)), color-mix(in srgb, var(--tint) 9%, var(--background))); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.block.cut-top { border-top-left-radius: 0; border-top-right-radius: 0; } .block.cut-bottom { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.block .pictures { display: flex; flex: none; } .block .solid .icon { fill: currentColor; stroke-width: 1.5; } .block .words { flex: 0 1 auto; min-width: 0; overflow: hidden; } .block .words > * { display: block; overflow: hidden; white-space: nowrap; }
+.block .words b { font-weight: 500; font-size: 1em; } .block .words span { color: color-mix(in srgb, var(--text) 72%, transparent); font-size: .92em; }
+.block.is-note .words b { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; } .block.is-note { align-items: flex-start; padding-top: 5px; }
+.block.roomy { flex-direction: column; align-items: flex-start; justify-content: flex-start; padding-top: 6px; gap: 2px; } .block.roomy .words { max-width: 100%; }
+.block .mark { margin-left: auto; flex: none; transform: scale(.82); transform-origin: right center; } .block.roomy .mark { position: absolute; top: 4px; right: 4px; margin: 0; transform-origin: right top; }
+.block .side { position: absolute; width: 3px; border-radius: 1.5px; background: var(--feed); } .block .side.left { left: 3px; } .block .side.right { right: 3px; }
+@container (max-width: 50px) { .block .words, .block .mark { display: none; } }
+.adding .today { margin-right: auto; }

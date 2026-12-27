@@ -1,4 +1,5 @@
 /** What every screen shares: the log, the four places, sheets, and the message about what was just done. */
+import { setTracksSleep, tracksSleep } from './prefs.js';
 import { draw, h, morphChildren } from './dom.js';
 import { icon } from './pictures.js';
 import { action, badge, pill } from './bits.js';
@@ -168,6 +169,12 @@ export async function write({ save = [], remove = [] }) {
 /** Writes a change, says what it did, and offers the way back. */
 export async function carryOut(change, { quietly = false } = {}) {
   if (!change || !(await write(change))) return false;
+  // Said or typed, a sleep that then couldn't be seen would seem lost.
+  if (!tracksSleep() && change.created?.some((it) => it.kind === 'SLEEP')) {
+    setTracksSleep(true);
+    change = { ...change, message: `${change.message}. Sleep is shown again` };
+    refresh();
+  }
   if (change.undo) latest = change.undo;
   if (quietly) return true;
   if (change.draft) tell(change.message, { undo: change.undo, offer: ['Add it', () => app.edit(change.draft, true)] });

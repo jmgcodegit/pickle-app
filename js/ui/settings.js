@@ -6,6 +6,7 @@ import { markBadge, marks } from './marks.js';
 import { sharingWords } from './sharing.js';
 import { openGuide } from './guide.js';
 import { openJoin } from './join.js';
+import { setTracksSleep, tracksSleep } from './prefs.js';
 import { GAPS, gapMinutes, setGap } from './gap.js';
 import { NotSaved } from '../log.js';
 import { dateOf, dayOfLife } from '../domain.js';
@@ -35,6 +36,8 @@ function view() {
     h('section', { class: 'group', key: 'feeds' }, h('h2', null, 'Feeds'), h('p', null, 'Expect a feed every'),
       choices('Expect a feed every', GAPS, gapMinutes(), (minutes) => { setGap(minutes); refresh(); }, { wrap: true }),
       h('p', { class: 'muted small' }, 'Only for the line on the first screen. This version can’t remind you.')),
+    h('section', { class: 'group', key: 'sleep' }, h('h2', null, 'Sleep'), choices('Track sleep', [[false, 'Off'], [true, 'Track sleep']], tracksSleep(), (on) => { setTracksSleep(on); refresh(); }),
+      h('p', { class: 'muted small' }, 'Off keeps the screens to feeds and nappies. Sleep that is already in the log stays there, and comes back when you turn this on.')),
     h('section', { class: 'group', key: 'sharing' }, h('h2', null, 'Sharing'),
       h('div', { class: 'state', role: 'status' }, icon(picture, sharing.state === 'live' ? 'wet' : 'muted'), h('div', null, h('p', { class: 'strong' }, state), h('p', { class: 'muted small' }, about))),
       sharing.on && everyone.length > 0 && h('p', { class: 'small' }, everyone.map((it, i) => [i > 0 && ' and ', markBadge(it, false), ` ${it.name}${it.isMe ? ' (this phone)' : ''}`])),

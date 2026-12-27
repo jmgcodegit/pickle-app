@@ -2,6 +2,7 @@
 import { h } from './dom.js';
 import { icon } from './pictures.js';
 import { action, badge, choices, pill } from './bits.js';
+import { tracksSleep } from './prefs.js';
 import { app, carryOut, openSheet, remove } from './shell.js';
 import { markBadge, marks } from './marks.js';
 import { amountFields, milkChoice } from './quick.js';
@@ -16,7 +17,7 @@ const STEP = 5 * MINUTE;
 /** Which kind to add at [at], a moment on the day being looked at. */
 export function openAdd(at) {
   const sheet = openSheet('Add something', () => [
-    h('div', { class: 'body' }, h('h2', { class: 'title head' }, 'Add'), h('div', { class: 'stack' }, KINDS.map((kind) => {
+    h('div', { class: 'body' }, h('h2', { class: 'title head' }, 'Add'), h('div', { class: 'stack' }, KINDS.filter((kind) => kind !== 'SLEEP' || tracksSleep()).map((kind) => {
       const example = { kind };
       return h('button', { class: 'pill plain', onclick: () => { sheet.close(); openEditor(newEntry(app.log.entries, kind, at, Date.now()), true); } }, badge(example), h('span', null, label(kind)));
     }))),

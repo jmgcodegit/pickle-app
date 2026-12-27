@@ -8,6 +8,7 @@ import { ribbon } from './ribbon.js';
 import { openBottle, openNote } from './quick.js';
 import { gapMinutes } from './gap.js';
 import { openGuide } from './guide.js';
+import { seen, tracksSleep } from './prefs.js';
 import { sharingSign } from './sharing.js';
 import {
   ASK_FEED_AFTER, ASK_SLEEP_AFTER, DAY, HOUR, MINUTE, SIDES, age, babyName, clock, dateOf, dayName, describeFeed, duration, elapsed, feedingTime, guideFor, guideQuestion,
@@ -25,7 +26,7 @@ function view() {
   const { feed, sleep } = log.running;
   const last = lastFeed(log.entries, present);
   // Something just logged as "45 minutes ago" shouldn't read 44 until the next minute.
-  const recent = log.entries.filter((it) => it.start < present + HOUR && (it.end ?? present) > present - DAY && (it.start > present - DAY || it.kind === 'SLEEP' || it.kind === 'BREAST'));
+  const recent = seen(log.entries).filter((it) => it.start < present + HOUR && (it.end ?? present) > present - DAY && (it.start > present - DAY || it.kind === 'SLEEP' || it.kind === 'BREAST'));
   const who = marks(log);
   return h('div', { class: feed ? 'now feeding' : 'now' },
     header(log, present), log.trouble && h('p', { class: 'problem', role: 'alert' }, log.trouble), sharingSign(), !feed && !sleep && expect(log, present),
@@ -113,14 +114,17 @@ function forgotten(entry, present, after, question, lengths) {
 
 function tiles(log, present, feed, sleep) {
   const next = suggestedSide(log.entries, present);
-  const tile = (words, pictures, onclick, said) => h('button', { class: words === 'Note' ? 'tile note' : 'tile', onclick, 'aria-label': said }, h('span', { class: 'icons' }, pictures.map(([name, tint]) => icon(name, tint))), words);
+  const tile = (words, pictures, onclick, said) => h('button', { class: words === 'Note' && (sleep || tracksSleep()) ? 'tile note' : 'tile', onclick, 'aria-label': said }, h('span', { class: 'icons' }, pictures.map(([name, tint]) => icon(name, tint))), words);
   const nappy = (words, wet, dirty) => tile(words, [wet && ['droplet', 'wet'], dirty && ['dirty', 'dirty']].filter(Boolean), () => perform({ type: 'logNappy', wet, dirty }), `${words} nappy`);
   return h('div', { class: 'tiles' },
     h('div', { class: 'seamed' }, SIDES.map((side) => sideTile(side, feed, next))),
-    h('div', { class: 'row' },
+    !sleep && !tracksSleep() ? [
+      h('div', { class: 'seamed nappies large', key: 'nappies' }, nappy('Wet', true, false), nappy('Dirty', false, true), nappy('Mixed', true, true)),
+      h('div', { class: 'row', key: 'others' }, tile('Bottle', [['milk', 'bottle']], openBottle), tile('Note', [['notebook-pen', 'note']], openNote))]
+    : [h('div', { class: 'row', key: 'first' },
       sleep ? tile('Awake', [['sun', 'sleep']], () => perform({ type: 'stopSleep' })) : tile('Sleep', [['moon', 'sleep']], () => perform({ type: 'startSleep' })),
       tile('Bottle', [['milk', 'bottle']], openBottle)),
-    h('div', { class: 'row' }, h('div', { class: 'seamed nappies' }, nappy('Wet', true, false), nappy('Dirty', false, true), nappy('Mixed', true, true)), tile('Note', [['notebook-pen', 'note']], openNote)));
+    h('div', { class: 'row', key: 'second' }, h('div', { class: 'seamed nappies' }, nappy('Wet', true, false), nappy('Dirty', false, true), nappy('Mixed', true, true)), tile('Note', [['notebook-pen', 'note']], openNote))]);
 }
 
 function sideTile(side, feed, next) {
