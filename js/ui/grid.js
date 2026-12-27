@@ -73,7 +73,8 @@ const minutes = (millis) => Math.round(millis / MINUTE);
 /** The words in a block, the most telling first. The picture beside them says what kind it is. */
 function words(entry, now) {
   switch (entry.kind) {
-    case 'SLEEP': return [duration(elapsed(entry, now)), isRunning(entry) ? `from ${clockDigits(entry.start)}` : clockDigits(entry.start)];
+    // "1h34" where it is narrow, as when only the end of a sleep is on this day.
+    case 'SLEEP': { const what = duration(elapsed(entry, now)); return [[what, what.replace(/(\d+h)\s(\d+)m/, '$1$2')], isRunning(entry) ? `from ${clockDigits(entry.start)}` : clockDigits(entry.start), what]; }
     case 'BREAST': {
       const sides = SIDES.filter((side) => feedingTime(entry, now, side) >= MINUTE / 2).map((side) => `${label(side)[0]} ${minutes(feedingTime(entry, now, side))}`).join(' · ');
       const what = sides || label(lastSide(entry) ?? 'LEFT');

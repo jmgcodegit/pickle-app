@@ -20,7 +20,7 @@ const ANY_AGE = 9999
 const SIX_WEEKS = 42
 const TURNS_A_DAY = 6
 /** The same words don't come back within two days. */
-const REST = 2 * TURNS_A_DAY
+const REST = 2 * TURNS_A_DAY + 1
 
 export const pageTitle = "It's hard, and you're not alone"
 
