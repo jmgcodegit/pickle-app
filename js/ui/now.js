@@ -8,6 +8,7 @@ import { ribbon } from './ribbon.js';
 import { openBottle, openNote } from './quick.js';
 import { gapMinutes } from './gap.js';
 import { openGuide } from './guide.js';
+import { kindCard } from './comfort.js';
 import { seen, tracksSleep } from './prefs.js';
 import { sharingSign } from './sharing.js';
 import {
@@ -29,7 +30,7 @@ function view() {
   const recent = seen(log.entries).filter((it) => it.start < present + HOUR && (it.end ?? present) > present - DAY && (it.start > present - DAY || it.kind === 'SLEEP' || it.kind === 'BREAST'));
   const who = marks(log);
   return h('div', { class: feed ? 'now feeding' : 'now' },
-    header(log, present), log.trouble && h('p', { class: 'problem', role: 'alert' }, log.trouble), sharingSign(), !feed && !sleep && expect(log, present),
+    header(log, present), log.trouble && h('p', { class: 'problem', role: 'alert' }, log.trouble), sharingSign(), !feed && !sleep && expect(log, present), kindCard(log, present),
     h('div', { class: 'middle' },
       feed && feedCard(feed, present, who, Boolean(sleep)),
       sleep && (feed && elapsed(sleep, present) < ASK_SLEEP_AFTER ? sleepRow(sleep, present, who) : sleepCard(sleep, present, who, Boolean(feed))),

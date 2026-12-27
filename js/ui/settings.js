@@ -6,6 +6,8 @@ import { markBadge, marks } from './marks.js';
 import { sharingWords } from './sharing.js';
 import { openGuide } from './guide.js';
 import { openJoin } from './join.js';
+import { hasKindWords, openComfort, setKindWords } from './comfort.js';
+import { pageTitle } from '../comfort.js';
 import { setTracksSleep, tracksSleep } from './prefs.js';
 import { GAPS, gapMinutes, setGap } from './gap.js';
 import { NotSaved } from '../log.js';
@@ -38,6 +40,9 @@ function view() {
       h('p', { class: 'muted small' }, 'Only for the line on the first screen. This version can’t remind you.')),
     h('section', { class: 'group', key: 'sleep' }, h('h2', null, 'Sleep'), choices('Track sleep', [[false, 'Off'], [true, 'Track sleep']], tracksSleep(), (on) => { setTracksSleep(on); refresh(); }),
       h('p', { class: 'muted small' }, 'Off keeps the screens to feeds and nappies. Sleep that is already in the log stays there, and comes back when you turn this on.')),
+    h('section', { class: 'group', key: 'kind' }, h('h2', null, 'Kind words'), choices('Kind words', [[false, 'Off'], [true, 'Kind words']], hasKindWords(), (on) => { setKindWords(on); refresh(); }),
+      h('p', { class: 'muted small' }, 'A few words on the first screen, when there’s room for them. Nothing about them leaves this phone.'),
+      pill(pageTitle, () => openComfort())),
     h('section', { class: 'group', key: 'sharing' }, h('h2', null, 'Sharing'),
       h('div', { class: 'state', role: 'status' }, icon(picture, sharing.state === 'live' ? 'wet' : 'muted'), h('div', null, h('p', { class: 'strong' }, state), h('p', { class: 'muted small' }, about))),
       sharing.on && everyone.length > 0 && h('p', { class: 'small' }, everyone.map((it, i) => [i > 0 && ' and ', markBadge(it, false), ` ${it.name}${it.isMe ? ' (this phone)' : ''}`])),

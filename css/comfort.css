@@ -1,0 +1,12 @@
+/* Kind words on the first screen. Slim, because an iPhone 14 Plus has only some 60 points to spare there. */
+.kind { display: flex; align-items: center; margin-top: -4px; border-radius: 20px; background: var(--surface); }
+.now > header + .kind { margin-top: 10px; }
+.kind[hidden] { display: none; }
+.kind:not([hidden]) + .middle { padding-top: 4px; }
+.kind .words { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 4px 0 4px 14px; text-align: left; font-size: .882rem; line-height: 1.3; text-wrap: pretty; }
+.kind .words .icon { width: 1.1rem; height: 1.1rem; color: var(--accent); fill: color-mix(in srgb, currentColor 22%, transparent); stroke-width: 1.8; }
+
+/* The page behind them */
+.comfort .top { display: flex; align-items: center; gap: 12px; } .comfort .top h1 { flex: 1; text-wrap: balance; }
+.comfort .card { gap: 12px; flex: none; }
+.comfort .card .pill { background: var(--high); }
