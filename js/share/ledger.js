@@ -1,5 +1,5 @@
-import { Rights } from '../rights.js'
-import { compare, idOf, idOfRole, isNewStool, itemText, versionOf } from './item.js'
+import { Rights, adminOf, helpers, stepUp } from '../rights.js'
+import { KNOWS_ADMIN, compare, idOf, idOfRole, isBeside, isNewStool, itemText, versionOf } from './item.js'
 import { settle } from './settle.js'
 
 // The newest version of everything, and what the other phone hasn't been sent. Each function here takes a transaction [t] of the store,
@@ -106,6 +106,7 @@ export async function begin(t, { joining = true, helper = false } = {}) {
 export async function queueAll(t) {
   for (const store of ['entries', 'gone', 'people']) for (const id of await t.ids(store)) t.put('unsent', { id })
   for (const role of await roles(t)) t.put('unsent', { id: idOfRole(role) })
+  for (const { item } of (await adminBook(t)).lines) t.put('unsent', { id: idOf(item) })
   const mine = await push(t)
   if (mine?.on) t.put('unsent', { id: mine.id })
 }
@@ -135,7 +136,10 @@ export async function stopPush(t) {
 
 /** What was said about who may do what: the newest for each person. Kept beside the family, so it goes when sharing stops. */
 export const roles = async (t) => (await t.get('kept', 'roles'))?.value ?? []
-export const rights = async (t) => Rights.of(await roles(t), (await settings(t)).me || null)
+export const rights = async (t) => {
+  const { me } = await settings(t)
+  return Rights.of(await roles(t), me || null, adminNow(await adminBook(t), me).person)
+}
 
 /** Says what [people] (all ids of one person) can do from now on. */
 export async function say(t, people, can) {
@@ -182,9 +186,102 @@ async function receiveRoles(t, theirs) {
   if (changed) await keep(t, 'roles', [...all.values()])
 }
 
+// Who is the admin, and whose apps know that there can be one: { lines: [{ item: { claim } or { phone }, heard }], told }, kept like the roles.
+// [heard] is when this version of it came, by this phone's own clock, and [told] the claim whose outcome the person looking has been told of.
+// A claim made here is only kept once the database has it (Session.claim), so none is ever made without a connection and turns up days later.
+const adminBook = async (t) => ({ lines: [], told: '', ...(await t.get('kept', 'admin'))?.value })
+const claims = (lines) => lines.map(({ item }) => item.claim).filter(Boolean)
+const DAY = 86_400_000
+
+/** How things stand in [book], for the phone of [me]: { person: '' while nobody is, heard, claim: its id, told, knows: ids of those whose app keeps to it }. */
+export function adminNow(book, me) {
+  const { lines = [], told = '' } = book ?? {}
+  const claim = adminOf(claims(lines))
+  const knows = new Set(lines.filter(({ item }) => item.phone?.knows >= KNOWS_ADMIN).map(({ item }) => item.phone.person))
+  if (!claim) return { person: '', heard: 0, claim: '', told: true, knows }
+  // By the admin's own clock, but never later than it came, in case that was far ahead.
+  const heard = Math.min(claim.updatedAt, lines.find(({ item }) => item.claim === claim).heard)
+  return { person: claim.person, heard, claim: claim.id, told: claim.by === me || told === claim.id, knows }
+}
+
+/** What it is time to say: that this app knows of admins, and once a day that the admin's phone is still in use. */
+export function due(book, me) {
+  if (!me) return []
+  const { lines = [] } = book ?? {}
+  const now = Date.now()
+  const phone = lines.find(({ item }) => item.phone?.person === me)?.item.phone
+  const claim = adminOf(claims(lines))
+  // By when this phone last said so, as the clock may have been put right since.
+  const since = claim?.person === me ? now - lines.find(({ item }) => item.claim === claim).heard : 0
+  return [
+    ...(phone?.knows >= KNOWS_ADMIN ? [] : [{ phone: { person: me, knows: KNOWS_ADMIN, updatedAt: Math.max(now, (phone?.updatedAt ?? 0) + 1) } }]),
+    ...(since < 0 || since >= DAY ? [{ claim: { ...claim, updatedAt: Math.max(now, claim.updatedAt + 1) } }] : []),
+  ]
+}
+
+export async function sayDue(t) {
+  const book = await adminBook(t)
+  const items = due(book, (await settings(t)).me)
+  if (items.length) await keep(t, 'admin', { ...book, lines: withNewer(book.lines, items) })
+  for (const item of items) t.put('unsent', { id: idOf(item) })
+}
+
+const withNewer = (lines, items) => [...lines.filter((old) => !items.some((it) => idOf(it) === idOf(old.item))), ...items.map((item) => ({ item, heard: Date.now() }))]
+
+async function receiveAdmin(t, theirs) {
+  if (!theirs.length) return
+  const book = await adminBook(t)
+  let { lines } = book
+  for (const item of theirs) {
+    const mine = lines.find((it) => idOf(it.item) === idOf(item))
+    const order = mine ? compare(item, mine.item) : 1
+    if (order > 0) lines = withNewer(lines, [item])
+    if (order < 0) t.put('unsent', { id: idOf(item) })
+  }
+  if (lines !== book.lines) await keep(t, 'admin', { ...book, lines })
+}
+
+/** A claim that makes [person] the admin, or nobody if blank, from how things stand; or null if this phone may not. */
+export async function claimFor(t, person) {
+  const { me } = await settings(t)
+  const book = await adminBook(t)
+  const { person: admin, heard, claim, knows } = adminNow(book, me)
+  const limited = helpers(await roles(t), admin)
+  const now = Date.now()
+  const people = (await t.all('people')).filter((it) => !BABY_DETAILS.includes(it.id))
+  // The admin passes it on or gives it up. Anyone else can only take it themselves.
+  const may = admin && admin === me ? person !== me && (!person || (knows.has(person) && !limited.has(person))) : person === me && stepUp({ me, admin, heard, people, limited, now })
+  return may ? { id: crypto.randomUUID(), person, by: me, after: claim, at: now, updatedAt: now } : null
+}
+
+/** The person looking has been told who the admin is now. */
+export async function toldAdmin(t) {
+  const book = await adminBook(t)
+  await keep(t, 'admin', { ...book, told: adminNow(book, '').claim })
+}
+
+/**
+ * What goes along to a new place, which only the admin can take the log to: that they are. Said by themselves, also if someone passed it to
+ * them, or it wouldn't count without the claims before it.
+ */
+export async function adminToMove(t) {
+  const { lines, told } = await adminBook(t)
+  const claim = adminOf(claims(lines))
+  return claim?.person ? { lines: [{ item: { claim: { ...claim, by: claim.person, after: '' } }, heard: Date.now() }], told } : null
+}
+
+/** For another log, or none: only [next], still to be sent. */
+export async function resetAdmin(t, next = null) {
+  for (const { item } of (await adminBook(t)).lines) t.delete('unsent', idOf(item))
+  if (next) await keep(t, 'admin', next)
+  else t.delete('kept', 'admin')
+  for (const { item } of next?.lines ?? []) t.put('unsent', { id: idOf(item) })
+}
+
 export async function unsent(t) {
   const items = []
   const said = new Map((await roles(t)).map((role) => [idOfRole(role), role]))
+  const beside = new Map((await adminBook(t)).lines.map(({ item }) => [idOf(item), item]))
   const reminders = await push(t)
   for (const id of await t.ids('unsent')) {
     const [mine, person] = await Promise.all([here(t, id), t.get('people', id)])
@@ -192,6 +289,7 @@ export async function unsent(t) {
     if (person) items.push({ person })
     if (id === reminders?.id) items.push({ push: reminders })
     if (said.has(id)) items.push({ role: said.get(id) })
+    if (beside.has(id)) items.push(beside.get(id))
   }
   return items
 }
@@ -200,7 +298,10 @@ export async function unsent(t) {
 export async function markSent(t, sent) {
   for (const item of sent) {
     const id = idOf(item)
-    const mine = item.push ? { push: await push(t) } : item.role ? (await roles(t)).filter((r) => idOfRole(r) === id).map((role) => ({ role }))[0] : item.person ? await t.get('people', id).then((person) => person && { person }) : await here(t, id)
+    const mine = item.push ? { push: await push(t) }
+      : item.role ? (await roles(t)).filter((r) => idOfRole(r) === id).map((role) => ({ role }))[0]
+      : item.claim || item.phone ? (await adminBook(t)).lines.find((it) => idOf(it.item) === id)?.item
+      : item.person ? await t.get('people', id).then((person) => person && { person }) : await here(t, id)
     if (mine && compare(mine, item) === 0) t.delete('unsent', id)
   }
 }
@@ -224,10 +325,11 @@ const onlyAddsColour = ({ entry }, mine) =>
 export async function receive(t, all) {
   await identify(t)
   await receivePush(t, all.filter((item) => item.push).map((item) => item.push))
-  const items = all.filter((item) => !item.push && !item.role)
+  const items = all.filter((item) => !isBeside(item))
   // Something typed a moment ago is newer than what is arriving, not older. A helper's phone has no say in it.
   if ((await rights(t)).mayManage) await saveBabyDetails(t)
   await receiveRoles(t, all.filter((item) => item.role).map((item) => item.role))
+  await receiveAdmin(t, all.filter((item) => item.claim || item.phone))
   const newest = new Map()
   for (const item of items) {
     const key = (item.person ? 'person ' : 'item ') + idOf(item)

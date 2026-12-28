@@ -13,6 +13,7 @@ import { openEditor } from './ui/editor.js';
 import { openSay } from './ui/say.js';
 import { keepReminders } from './ui/remind.js';
 import { lookAtNames } from './ui/people.js';
+import { lookAtAdmin } from './ui/admin.js';
 import { keysButton, listenToKeys } from './ui/keys.js';
 import { listenToDragging } from './ui/drag.js';
 import { TALL } from './ui/grid.js';
@@ -30,6 +31,7 @@ const idle = keepUpToDate(() => opening || busy());
 app.say = openSay;
 app.edit = openEditor;
 app.keysButton = keysButton;
+app.look = lookAtAdmin;
 app.pretending = query.has('pretend');
 
 if (app.pretending || onHomeScreen() || remembered('pickle-here')) open();

@@ -47,7 +47,7 @@ export const sleep = (millis, signal) =>
  * off once the database has it, and the place this phone has read up to is saved together with what came before it.
  *
  * [shelf] is this phone's side: unsent(), markSent(items), receive(items, upTo) -> whether it got further than before, memory() -> { log, cursor, format, away, moved },
- * startOver(log), seen(people, at), and changed(signal), which resolves when something in the queue has changed since the last time. All but the last throw [Left] once this
+ * startOver(log), seen(people, at), due(), which queues what it is time to say, and changed(signal), which resolves when something in the queue has changed since the last time. All but the last throw [Left] once this
  * phone has another family or none.
  */
 export class Session {
@@ -83,7 +83,26 @@ export class Session {
     return this.#alone(async () => {
       await this.#checkLog(signal)
       await this.#pull(signal)
+      await this.#shelf.due()
       await this.#push(signal)
+    })
+  }
+
+  /**
+   * Who is the admin from now on, which counts only once it is there. [make] gets asked once everything has been fetched, for a claim, or null if
+   * that isn't for this phone to say. False if so.
+   */
+  claim(make, signal) {
+    return this.#alone(async () => {
+      await this.#checkLog(signal)
+      await this.#pull(signal)
+      const claim = await make()
+      if (!claim) return false
+      const mine = await this.#lock({ claim })
+      await this.#database.put([mine], signal)
+      this.#there.set(mine.place, mine.item)
+      await this.#shelf.receive([mine.item], 0)
+      return true
     })
   }
 

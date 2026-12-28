@@ -10,7 +10,8 @@ import { askName, openInvite, openMove, personRow, waitingFor } from '../people.
 import { category, field, line, quiet } from './category.js';
 import { store } from './saving.js';
 import { stopSharing } from '../../push.js';
-import { managers, mayManage } from '../may.js';
+import { adminButtons, whoDecides } from '../admin.js';
+import { amAdmin, mayDecide } from '../may.js';
 
 /** [names] are the others'. */
 export function sharingLine({ on, state, message, waiting }, names) {
@@ -20,7 +21,7 @@ export function sharingLine({ on, state, message, waiting }, names) {
   return line(names.length ? `With ${listed(names)}, ${how}` : `Nobody else has joined yet, ${how}`);
 }
 
-const stop = () => ask('Stop sharing on this phone?', 'The whole log stays on this phone, and on the others. From then on you don’t see what they add, and they don’t see what you add. To share again, you’ll need the invite.', 'Stop sharing', () => store(stopSharing(app.log)));
+const stop = () => ask('Stop sharing on this phone?', `The whole log stays on this phone, and on the others. From then on you don’t see what they add, and they don’t see what you add. To share again, you’ll need the invite.${amAdmin() ? ' You are the admin: pass that on first, or nobody can invite anyone until someone takes over after 14 days.' : ''}`, 'Stop sharing', () => store(stopSharing(app.log)));
 
 export function sharingSettings() {
   const { log } = app;
@@ -34,12 +35,13 @@ export function sharingSettings() {
     return [
       h('div', { class: 'state', role: 'status' }, icon(picture, sharing.state === 'live' ? 'wet' : 'muted'), h('div', null, h('p', { class: 'strong' }, state), quiet(about),
         sharing.state === 'live' && sharing.message && h('p', { class: 'small' }, sharing.message))),
-      !mayManage() && h('p', { class: 'small' }, `You can add anything, and change what you added. Only ${managers()} can change everything.`),
-      everyone.length > 0 && h('div', { class: 'people' }, everyone.map((it) => personRow(it, markBadge(it, false), mayManage()))),
+      whoDecides(),
+      everyone.length > 0 && h('div', { class: 'people' }, everyone.map((it) => personRow(it, markBadge(it, false), mayDecide()))),
       awaited.length > 0 && h('p', { class: 'small' }, waitingFor(awaited)),
-      mayManage() && pill('Invite someone', openInvite, { icon: 'qr-code' }),
+      mayDecide() && pill('Invite someone', openInvite, { icon: 'qr-code' }),
+      adminButtons(),
       name,
-      h('div', { class: 'quietly' }, pill('Scan a new invite', () => openJoin(undefined, true), { quiet: true }), mayManage() && pill('Change who can see the log', openMove, { quiet: true }), pill('Stop sharing', stop, { quiet: true })),
+      h('div', { class: 'quietly' }, pill('Scan a new invite', () => openJoin(undefined, true), { quiet: true }), mayDecide() && pill('Change who can see the log', openMove, { quiet: true }), pill('Stop sharing', stop, { quiet: true })),
     ];
   });
 }

@@ -5,7 +5,7 @@ import { Missing } from './share/firebase.js'
 import { inOrder, itemText, plainEntry, plainPerson, readEntry, write } from './share/item.js'
 import * as ledger from './share/ledger.js'
 import { isRunning } from './share/settle.js'
-import { Rights } from './rights.js'
+import { Rights, helpers, standsIn } from './rights.js'
 import { NotSaved, Store } from './store.js'
 
 export { NotSaved }
@@ -21,10 +21,11 @@ export class NotAllowed extends Error {
 /** Glancing at another app is no reason to hang up. */
 const LINGER = 5_000
 const LOCK = 'pickle-share'
-/** Raise when share/item.js learns to read something new, which this phone passed over until then. 2: roles. 3: brown and pale. */
-const READS = 3
+/** Raise when share/item.js learns to read something new, which this phone passed over until then. 2: roles. 3: brown and pale. 4: the admin. */
+const READS = 4
 /** How long the place this phone is leaving may take to say what is new there. */
 const LAST_LOOK = 10_000
+const NOT_ALLOWED = "This can't be done from this phone any more. Look under Sharing for who is the admin."
 const OFF = { state: 'off', message: null }
 const CONNECTING = { state: 'connecting', message: null }
 
@@ -92,7 +93,7 @@ class Log extends EventTarget {
 
   get people() {
     const people = [...this.#rows.people.values()].filter((p) => !ledger.BABY_DETAILS.includes(p.id))
-    return new Map(people.map(({ id, name }) => [id, { id, name }]))
+    return new Map(people.map(({ id, name, updatedAt }) => [id, { id, name, updatedAt }]))
   }
 
   /** The id is null until this phone has a name or shares. */
@@ -119,6 +120,14 @@ class Log extends EventTarget {
     return this.#rows.kept.get('roles')?.value ?? []
   }
 
+  /**
+   * Who alone decides on people: { person: their id, or '' while nobody does, heard: when their phone last was, claim: new each time that changes, told:
+   * whether the person looking knows ([toldAdmin]), knows: a Set of the ids of those whose app keeps to it }.
+   */
+  get admin() {
+    return ledger.adminNow(this.#rows.kept.get('admin')?.value, this.#settings.me)
+  }
+
   /** The ids of those who haven't been seen since this phone moved the log ([move]). */
   get away() {
     return Object.keys(this.#rows.kept.get('share')?.value.away ?? {})
@@ -126,7 +135,7 @@ class Log extends EventTarget {
 
   /** What this phone may do. */
   get rights() {
-    return Rights.of(this.roles, this.#settings.me || null)
+    return Rights.of(this.roles, this.#settings.me || null, this.admin.person)
   }
 
   /** Null, or why nothing can be saved or read at the moment. */
@@ -273,16 +282,46 @@ class Log extends EventTarget {
     return message ? { ok: false, message } : { ok: true, helper }
   }
 
-  /** The text behind the QR code, only for someone who may read everything: it holds the key. [helper]: whoever joins with it can change only what they add. Null while not sharing, and for a helper. */
+  /** The text behind the QR code, only for someone who may read everything: it holds the key. [helper]: whoever joins with it can change only what they add. Null while not sharing, and for a phone that may invite nobody. */
   async invite(helper = false) {
-    return this.#family && this.rights.mayManage ? writeInvite(this.#family, helper) : null
+    return this.#family && this.rights.mayDecide ? writeInvite(this.#family, helper) : null
   }
 
-  /** Says what someone ([ids]: all they have had) can do from now on: 'own' or 'everything'. */
+  /** An invite for the admin's new phone, from those who can step in (js/rights.js), else null. Only the admin invites anyone else. */
+  async inviteAdmin() {
+    const { me, admin } = this.rights
+    return this.#family && admin && standsIn({ me, admin, people: [...this.people.values()], limited: helpers(this.roles, admin) }) ? writeInvite(this.#family) : null
+  }
+
+  /**
+   * Makes [person] the admin, or nobody if blank. The admin passes it on or gives it up; anyone else can only take it themselves, see stepUp in
+   * js/rights.js. { ok: true } or { ok: false, message }.
+   */
+  async makeAdmin(person) {
+    const family = this.#family
+    if (!family) return { ok: false, message: "This phone isn't sharing a log." }
+    try {
+      const session = await Session.of(family, this.#shelf(family), this.#options.database)
+      // Not without a connection: someone else may have become it meanwhile.
+      await session.sync()
+      const done = await session.claim(async () => (await this.#store.read((t) => ledger.claimFor(t, person))).result)
+      return done ? { ok: true } : { ok: false, message: NOT_ALLOWED }
+    } catch (e) {
+      return { ok: false, message: inWords(e, "The shared log isn't there any more.") }
+    }
+  }
+
+  /** The person looking has been told who the admin is now. */
+  async toldAdmin() {
+    if (!this.admin.told) await this.#write((t) => ledger.toldAdmin(t))
+  }
+
+  /** Says what someone ([ids]: all they have had) can do from now on: 'own' or 'everything'. The admin is never limited. */
   async allow(ids, can) {
     await this.#write(async (t) => {
-      if (!(await ledger.rights(t)).mayManage) throw new NotAllowed()
-      if (await t.get('kept', 'share')) await ledger.say(t, ids, can)
+      const { mayDecide, admin } = await ledger.rights(t)
+      if (!mayDecide) throw new NotAllowed()
+      if (await t.get('kept', 'share')) await ledger.say(t, ids.filter((id) => id !== admin), can)
     })
   }
 
@@ -294,7 +333,7 @@ class Log extends EventTarget {
   async move() {
     const old = this.#family
     if (!old) return { ok: false, message: "This phone isn't sharing a log." }
-    if (!this.rights.mayManage) return { ok: false, message: 'Only someone who can change everything can do that.' }
+    if (!this.rights.mayDecide) return { ok: false, message: NOT_ALLOWED }
     try {
       const next = newFamily(old.database)
       // Whatever the others have added so far comes along, and they get what was waiting here.
@@ -305,22 +344,19 @@ class Log extends EventTarget {
       await this.#write(async (t) => {
         const share = (await t.get('kept', 'share'))?.value
         if (share?.room !== old.room) throw new Left()
-        const [away, roles] = [await ledger.others(t), await ledger.roles(t)]
+        // Someone else may have become the admin a moment ago.
+        if (!(await ledger.rights(t)).mayDecide) throw new NotAllowed()
+        const [away, roles, admin] = [await ledger.others(t), await ledger.roles(t), await ledger.adminToMove(t)]
         await ledger.begin(t, { joining: false })
         await ledger.resetRoles(t, roles)
+        await ledger.resetAdmin(t, admin)
         await ledger.keep(t, 'share', { ...unread(next), away, moved: Date.now() })
       })
       this.#noReminders(here)
       this.#tend(true)
       return { ok: true }
     } catch (e) {
-      if (e instanceof Missing) return { ok: false, message: 'There is no database any more where the log was shared.' }
-      if (e instanceof NotSaved) return { ok: false, message: e.message }
-      try {
-        return { ok: false, message: whyNot(e) }
-      } catch {
-        return { ok: false, message: 'Something went wrong. Try again.' }
-      }
+      return { ok: false, message: inWords(e, 'There is no database any more where the log was shared.') }
     }
   }
 
@@ -349,6 +385,7 @@ class Log extends EventTarget {
           await this.#callMe(t, myName)
           // Together with the rest: at no moment is this phone in that log without the limit.
           await ledger.resetRoles(t, helper ? [await ledger.asHelper(t)] : [])
+          await ledger.resetAdmin(t)
           await ledger.keep(t, 'share', unread(family))
         })
         askToKeep()
@@ -366,6 +403,7 @@ class Log extends EventTarget {
     await this.#write(async (t) => {
       await ledger.stopPush(t)
       await ledger.resetRoles(t)
+      await ledger.resetAdmin(t)
       t.delete('kept', 'share')
     })
   }
@@ -556,10 +594,16 @@ class Log extends EventTarget {
       this.#channel?.postMessage({ what: 'status', status })
       this.#tellPage()
     }
+    const shelf = this.#shelf(family)
+    // A computer may have this open for weeks, without a new line and so without a [sync].
+    const looking = setInterval(() => this.#status.state === 'live' && shelf.due().catch(() => {}), this.#options.hour ?? 3_600_000)
+    looking.unref?.() // Node only, as above.
     try {
-      await stayLive(await Session.of(family, this.#shelf(family), this.#options.database), signal, tell, this.#options.firstWait)
+      await stayLive(await Session.of(family, shelf, this.#options.database), signal, tell, this.#options.firstWait)
     } catch {
       tell({ state: 'trouble', message: 'Something went wrong while sharing. Close the app completely, then open it again.' })
+    } finally {
+      clearInterval(looking)
     }
   }
 
@@ -605,6 +649,9 @@ class Log extends EventTarget {
           await ledger.queueAll(t)
           await ledger.keep(t, 'share', { ...share, log, format, cursor: 0 })
         }),
+      due: async () => {
+        if (ledger.due(this.#rows.kept.get('admin')?.value, this.#settings.me).length) await this.#write(async (t) => (await mine(t), ledger.sayDue(t)))
+      },
       seen: (people, at) =>
         this.#write(async (t) => {
           const share = await mine(t)
@@ -630,6 +677,18 @@ class Log extends EventTarget {
           else if (seen !== this.#queue.version) wake()
         }),
     }
+  }
+}
+
+/** Why it didn't work, for the person. [missing]: if there is nothing at that place. */
+function inWords(e, missing) {
+  if (e instanceof Missing) return missing
+  if (e instanceof NotAllowed) return NOT_ALLOWED
+  if (e instanceof NotSaved) return e.message
+  try {
+    return whyNot(e)
+  } catch {
+    return 'Something went wrong. Try again.'
   }
 }
 

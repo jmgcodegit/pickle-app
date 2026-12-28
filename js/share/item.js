@@ -1,6 +1,7 @@
 // One thing that travels: an entry, a deletion or a person, as { entry }, { gone: { id, at } } or { person: { id, name, updatedAt } }.
 // Since 1.2.6 also { push }: where and when a phone with this app wants to be reminded (js/push.js), and since 1.2.8
-// { role: { person, can: 'own'|'everything', by, updatedAt } }: what someone may do (js/rights.js). Older versions skip both.
+// { role: { person, can: 'own'|'everything', by, updatedAt } }: what someone may do (js/rights.js), and since 1.2.11 { claim }, which travels as "admin":
+// who is the admin, and { phone: { person, knows, updatedAt } }: what the app on someone's phone keeps to. Older versions skip all four.
 // A deletion takes the place of the entry it deletes. Read and written to the letter as the Android app does.
 
 const KINDS = ['BREAST', 'BOTTLE', 'SLEEP', 'NAPPY', 'NOTE']
@@ -15,8 +16,14 @@ const MAX_ML = 1_000_000
 const LATEST = 4_102_444_800_000 // The year 2100, so times always make sense.
 
 export const idOfRole = (role) => `role-${role.person}`
-export const idOf = (item) => (item.role ? idOfRole(item.role) : (item.entry ?? item.gone ?? item.person ?? item.push).id)
-export const versionOf = (item) => item.entry?.updatedAt ?? item.gone?.at ?? (item.person ?? item.push ?? item.role).updatedAt
+export const idOf = (item) =>
+  item.role ? idOfRole(item.role) : item.claim ? `admin-${item.claim.id}` : item.phone ? `phone-${item.phone.person}` : (item.entry ?? item.gone ?? item.person ?? item.push).id
+export const versionOf = (item) => item.entry?.updatedAt ?? item.gone?.at ?? (item.person ?? item.push ?? item.role ?? item.claim ?? item.phone).updatedAt
+/** Not part of the log itself: what this app keeps beside it. */
+export const isBeside = (item) => Boolean(item.push || item.role || item.claim || item.phone)
+
+/** What this app says it keeps to, as { phone }. 1: the admin. */
+export const KNOWS_ADMIN = 1
 
 class Invalid extends Error {}
 const bad = (what) => {
@@ -128,6 +135,20 @@ function readRole(o) {
   return { person, can, by: string(o, 'by'), updatedAt: long(o, 'updatedAt') }
 }
 
+/** Someone, or something, by its id. @throws */
+function someone(o, name, orNobody = false) {
+  const id = string(o, name)
+  return id.length > 100 || (!orNobody && !id.trim()) ? bad(name) : id
+}
+
+/** Who is the admin, see adminOf in js/rights.js. @throws */
+const readClaim = (o) => ({
+  id: someone(o, 'id'), person: someone(o, 'person', true), by: someone(o, 'by'), after: someone(o, 'after', true), at: long(o, 'at'), updatedAt: long(o, 'updatedAt'),
+})
+
+/** @throws */
+const readPhone = (o) => ({ person: someone(o, 'person'), knows: long(o, 'knows'), updatedAt: long(o, 'updatedAt') })
+
 /** As Android's own JSON writes it, which is particular about slashes. Half an emoji is escaped, so that it arrives as it was. */
 export const write = (value, indent) => JSON.stringify(value, null, indent).replaceAll('/', '\\/')
 
@@ -161,7 +182,12 @@ const plainPush = (p) => ({
 
 const plainRole = (r) => ({ person: r.person, can: r.can, by: r.by, updatedAt: r.updatedAt })
 
-export function itemText({ entry, gone, person, push, role }) {
+const plainClaim = (c) => ({ id: c.id, person: c.person, by: c.by, after: c.after, at: c.at, updatedAt: c.updatedAt })
+const plainPhone = (p) => ({ person: p.person, knows: p.knows, updatedAt: p.updatedAt })
+
+export function itemText({ entry, gone, person, push, role, claim, phone }) {
+  if (claim) return write({ admin: plainClaim(claim) })
+  if (phone) return write({ phone: plainPhone(phone) })
   if (role) return write({ role: plainRole(role) })
   if (push) return write({ push: plainPush(push) })
   if (entry) return write({ entry: plainEntry(entry) })
@@ -191,6 +217,8 @@ export function readItem(text) {
     }
     if (isObject(root.push)) return { push: readPush(root.push) }
     if (isObject(root.role)) return { role: readRole(root.role) }
+    if (isObject(root.admin)) return { claim: readClaim(root.admin) }
+    if (isObject(root.phone)) return { phone: readPhone(root.phone) }
   } catch {
     // Not for this version of the app.
   }
@@ -199,7 +227,7 @@ export function readItem(text) {
 
 /** What matters most first, for when there is a lot: who may do what, names, deletions, then entries from the newest. */
 export function inOrder(items) {
-  const rank = (item) => (item.role ? -1 : item.person || item.push ? 0 : item.gone ? 1 : 2)
+  const rank = (item) => (item.role ? -2 : item.claim || item.phone ? -1 : item.person || item.push ? 0 : item.gone ? 1 : 2)
   return [...items].sort((a, b) => rank(a) - rank(b) || (a.entry && b.entry ? b.entry.start - a.entry.start : 0))
 }
 
@@ -222,7 +250,7 @@ const by = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 
 /** More than 0 if [a] is the newer version of the same thing. The newest wins; for a tie any fixed rule will do, so long as both phones share it. */
 export function compare(a, b) {
-  if (a.push || b.push || a.role || b.role) return by(versionOf(a), versionOf(b)) || by(itemText(a), itemText(b))
+  if (isBeside(a) || isBeside(b)) return by(versionOf(a), versionOf(b)) || by(itemText(a), itemText(b))
   if (a.person || b.person) return by(a.person.updatedAt, b.person.updatedAt) || by(a.person.name, b.person.name)
   return by(versionOf(a), versionOf(b)) || by(Boolean(a.entry), Boolean(b.entry)) || (a.entry && b.entry ? by(inWords(a.entry), inWords(b.entry)) : 0)
 }

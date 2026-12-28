@@ -18,6 +18,8 @@ class PretendLog extends EventTarget {
       this.people.set('gran', this.me);
       this.roles = [{ person: 'gran', can: 'own', by: 'mum', updatedAt: 1 }];
     }
+    // 'mum', 'dad' or 'gran', whose phone was last heard of ?silent days ago. Dad's app can be ?older.
+    this.admin = { person: query.get('admin') ?? '', heard: Date.now() - Number(query.get('silent') ?? 0) * DAY, claim: query.get('admin') ?? '', told: true, knows: new Set(query.has('older') ? ['mum', 'gran'] : ['mum', 'dad', 'gran']) };
     this.state = query.get('state') ?? 'live';
     this.#waiting = Number(query.get('waiting') ?? 0);
     this.trouble = query.get('trouble');
@@ -50,6 +52,9 @@ class PretendLog extends EventTarget {
     return { ok: true };
   }
   /** Nobody can join with it: there is nothing there. */
+  async inviteAdmin() { return `PICKLE1:${'MADEUP'.repeat(26)}.`; }
+  async makeAdmin(person) { this.admin = { ...this.admin, person, heard: Date.now(), claim: String(Date.now()), told: true }; this.#tell(); return { ok: true }; }
+  async toldAdmin() { this.admin = { ...this.admin, told: true }; }
   async invite(helper = false) { return this.me.id === 'gran' ? null : `PICKLE${helper ? 2 : 1}:${'MADEUP'.repeat(26)}.`; }
   async allow(ids, can) { this.roles = [...this.roles.filter((it) => !ids.includes(it.person)), ...ids.map((person) => ({ person, can, by: this.me.id, updatedAt: Date.now() }))]; this.#tell(); }
   async move() { this.away = [...this.people.keys()].filter((id) => id !== this.me.id); this.#tell(); return { ok: true }; }

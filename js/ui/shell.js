@@ -26,6 +26,9 @@ let whenIdle = () => {};
 
 export const busy = () => sheets.length > 0 || Boolean(document.activeElement?.matches('input, textarea') && document.activeElement.value);
 
+/** Nobody is in the middle of anything, and nothing is being said. */
+export const isQuiet = () => !busy() && !banner;
+
 /** [views] maps each place to what draws it; [idle] is called whenever nothing is in the middle of being done. */
 export function start(views, idle) {
   Object.assign(screens, views);
@@ -68,7 +71,7 @@ export function widthInside(selector, usual) {
 
 /** Timers count in seconds, everything else in minutes. Redrawing changes only what differs. */
 function tick() {
-  if (!document.hidden) refresh();
+  if (!document.hidden) { refresh(); app.look?.(); }
   const { feed, sleep } = app.log.running;
   const since = feed ? (feed.segments.at(-1)?.start ?? feed.start) : sleep?.start ?? 0;
   setTimeout(tick, 1005 - ((Date.now() - since) % 1000));

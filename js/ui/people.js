@@ -4,26 +4,27 @@ import { icon } from './pictures.js';
 import { choices, pill } from './bits.js';
 import { app, openSheet, tell } from './shell.js';
 import { marks } from './marks.js';
-import { managers, onlyOwn } from './may.js';
+import { decider, isAdmin, mayDecide, onlyOwn } from './may.js';
 import { store } from './settings/saving.js';
 import { isTaken, listed } from '../people.js';
 import { qr, qrPath } from '../qr.js';
 import { onThis } from './device.js';
 
-const quiet = (...words) => h('p', { class: 'muted small' }, words.map(onThis));
-const say = (...words) => h('p', null, words.map(onThis));
+export const quiet = (...words) => h('p', { class: 'muted small' }, words.map(onThis));
+export const say = (...words) => h('p', null, words.map(onThis));
 
 /** One of a few, each with a line about it: [[value, words, about], ...]. */
-const options = (name, all, chosen, onChoose) => h('div', { class: 'stack', role: 'radiogroup', 'aria-label': name }, all.map(([value, words, about]) =>
+export const options = (name, all, chosen, onChoose) => h('div', { class: 'stack', role: 'radiogroup', 'aria-label': name }, all.map(([value, words, about]) =>
   h('button', { class: 'choice option', key: words, role: 'radio', 'aria-checked': String(value === chosen), onclick: () => onChoose(value) }, h('b', null, words), h('span', null, about))));
 
-export const whatTheyCan = (mark) => (onlyOwn(mark) ? (mark.isMe ? 'Only what you add' : 'Only what they add') : 'Everything');
+export const whatTheyCan = (mark) => (isAdmin(mark) ? 'Admin' : onlyOwn(mark) ? (mark.isMe ? 'Only what you add' : 'Only what they add') : 'Everything');
 export const waitingFor = (people) => `${listed(people.map((it) => it.name), 6)} ${people.length === 1 ? 'hasn’t' : 'haven’t'} scanned the new invite yet. Until then, what they add doesn’t reach you.`;
 
 // ---- Inviting ----
 
 const message = (invite) => `Here is the invite to our shared log. Copy this whole message. Then in Pickle, open Settings, then Sharing, tap the button to join, and paste it.\n\n${invite}`;
-const link = () => `This is Pickle, our log of feeds and nappies. Open it in Safari on your iPhone. It shows how to put it on the Home Screen. ${new URL('./', document.baseURI).href}`;
+/** For an iPhone, an iPad or a computer: it can't know which. */
+const link = () => `This is Pickle, our log of feeds and nappies. On an iPhone or iPad, open it in Safari. On a computer, open it in Chrome, Edge or Safari. It shows how to add it there. ${new URL('./', document.baseURI).href}`;
 
 /** Through the phone's own share sheet; where there is none, to be pasted. */
 async function send(text, copied) {
@@ -38,7 +39,7 @@ async function send(text, copied) {
 
 const drawn = new Map();
 /** Always black on white, whatever the theme: some cameras can't read it any other way. */
-function code(text) {
+export function code(text) {
   if (drawn.get('text') !== text) { const rows = qr(text); drawn.clear(); drawn.set('text', text); drawn.set('path', qrPath(rows)); drawn.set('size', rows.length + 8); }
   const size = drawn.get('size');
   return h('svg', { class: 'qr', viewBox: `0 0 ${size} ${size}`, role: 'img', 'aria-label': 'Invite code, for another phone’s camera', 'shape-rendering': 'crispEdges', key: 'code' }, h('path', { d: drawn.get('path') }));
@@ -50,7 +51,7 @@ export function openInvite() {
   // With two parents already, whoever comes next is likely to be helping.
   let helper = marks(log).everyone.some((it) => !it.isMe);
   let showing = false;
-  let iPhone = false;
+  let onWeb = false;
   let warning = false;
   let before = new Set(marks(log).here);
   const invites = {};
@@ -66,9 +67,9 @@ export function openInvite() {
           [true, 'Only what they add', 'They can read everything, notes included, and add to it.']], helper, (it) => { helper = it; sheet.draw(); }),
         quiet(helper ? 'This is against mistakes. It can’t stop someone who sets out to get round it. You can change it later, under Sharing.' : 'They could also pass the invite on.'),
         awaited.length > 0 && [say(waitingFor(awaited)), quiet('On each phone that should stay, open Settings, then Sharing, and tap Scan a new invite. If that isn’t there, tap Stop sharing first and then join again.')],
-        h('div', { class: 'section', key: 'app' }, say('If their phone doesn’t have Pickle yet:'),
-          choices('Their phone', [[false, 'Android'], [true, 'iPhone']], iPhone, (it) => { iPhone = it; sheet.draw(); }),
-          iPhone ? [pill('Send the link', () => send(link(), 'Copied. Paste it into a message.'), { icon: 'share-2' }), quiet('On an iPhone, Pickle is a web page that goes on the Home Screen like an app. The page shows how.')]
+        h('div', { class: 'section', key: 'app' }, say('If they don’t have Pickle yet:'),
+          choices('What they have', [[false, 'Android'], [true, 'iPhone or computer']], onWeb, (it) => { onWeb = it; sheet.draw(); }),
+          onWeb ? [pill('Send the link', () => send(link(), 'Copied. Paste it into a message.'), { icon: 'share-2' }), quiet('On an iPhone, an iPad or a computer, Pickle is a web page that opens like an app. The page shows how to add it.')]
             : quiet('It comes from an Android phone that has it already. There, open Settings, then Sharing, tap Invite someone, then Send the app.'))),
       h('div', { class: 'foot' }, pill('Show the code', () => { showing = true; sheet.draw(); }, { icon: 'qr-code', main: true }), pill('Close', () => sheet.close())),
     ];
@@ -91,7 +92,7 @@ export function openInvite() {
   ];
 
   const sheet = openSheet('Invite someone', () => {
-    if (!log.sharing.on || invites[true] === null) return [h('div', { class: 'body' }, say(`Only ${managers()} can invite someone.`)), h('div', { class: 'foot' }, pill('Close', () => sheet.close()))];
+    if (!log.sharing.on || !mayDecide()) return [h('div', { class: 'body' }, say(`Only ${decider()} can invite someone.`)), h('div', { class: 'foot' }, pill('Close', () => sheet.close()))];
     const { byId, here } = marks(log);
     const who = [...new Set(here.filter((id) => !before.has(id)).map((id) => byId.get(id)))].filter((it) => !it.isMe && ![...before].some((id) => byId.get(id)?.tint === it.tint));
     return who.length ? joined(who) : showing ? scanning() : choosing();
@@ -104,7 +105,9 @@ export function openInvite() {
 
 export function openCan(person) {
   const ids = () => [...marks(app.log).byId].filter(([, it]) => it.name === person.name).map(([id]) => id);
-  const sheet = openSheet(`What can ${person.name} change?`, () => [
+  const sheet = openSheet(`What can ${person.name} change?`, () => !mayDecide() ? [
+    h('div', { class: 'body' }, say(`Only ${decider()} can decide what each can change.`)), h('div', { class: 'foot' }, pill('Close', () => sheet.close())),
+  ] : [
     h('div', { class: 'body' }, h('h2', { class: 'title' }, `What can ${person.name} change?`),
       options('What they can change', [['everything', 'Everything', 'Also what others added.'], ['own', 'Only what they add', 'They read everything and add to it.']], onlyOwn(marks(app.log).byId.get(ids()[0]) ?? person) ? 'own' : 'everything', (can) => store(app.log.allow(ids(), can))),
       quiet('It counts once their phone has heard of it. An Android phone needs version 1.2.8 or newer for it.')),
