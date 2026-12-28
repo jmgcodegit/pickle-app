@@ -1,13 +1,15 @@
 /**
- * What an ordinary note means if its text begins with a marker: something to ask, the same answered, or a visit. So it is shared, backed up and can be read by
+ * What an ordinary note means if its text begins with a marker: something to ask, the same answered, a visit, or that she pumped or means to (pump.js). So it is shared, backed up and can be read by
  * every version of the app. Exactly as in the Android app (domain/MarkedNotes.kt), whose own examples are in test/marked-cases.json. Pure, like domain.js.
  *
  * @typedef {import('./format.js').Entry} Entry
  * @typedef {{ type: 'question', text: string, answered: boolean, answer: string|null }} Question  An answer can also belong to an open one, whose tick was taken away again.
  * @typedef {{ type: 'visit', who: string, more: string|null }} Visit
+ * @typedef {Question|Visit|import('./pump.js').Pumped|import('./pump.js').PumpPlan} Marked
  */
 import { DAY, HOUR } from './format.js'
 import { dayWindow } from './domain.js'
+import { pumpNote, pumpWords, readPumpPlan, readPumped } from './pump.js'
 
 /** Who there is to choose from. Anyone else can be typed. */
 export const VISITORS = ['Midwife', 'Health visitor', 'GP', 'Hospital']
@@ -19,9 +21,13 @@ const after = (text, marker) => {
   return found && text.slice(found[0].length)
 }
 
-/** Null for any other note, and for a marker with nothing after it. @param {string|null|undefined} note @returns {Question|Visit|null} */
+/** Null for any other note, and for a marker with nothing after it. Only "Pumped:" says something by itself. @param {string|null|undefined} note @returns {Marked|null} */
 export function readMarked(note) {
   const text = trim((note ?? '').replaceAll('\r\n', '\n').replaceAll('\r', '\n'))
+  const pumped = after(text, 'Pumped')
+  if (pumped !== null) return readPumped(pumped.split('\n')[0], pumped.split('\n').slice(1).join('\n'))
+  const plan = after(text, 'Pumping plan')
+  if (plan !== null) return plan.includes('\n') ? null : readPumpPlan(plan)
   const came = after(text, 'Visit')
   if (came !== null) {
     const [first, ...more] = came.split('\n')
@@ -36,11 +42,12 @@ export function readMarked(note) {
   return asked ? { type: 'question', text: asked, answered: open === null, answer: answer || null } : null
 }
 
+const isAboutPumping = (it) => it.type === 'pumped' || it.type === 'pumpPlan'
 const answerLine = (it) => (it.answer === null ? '' : `\nAnswer: ${it.answer}`)
-/** Without the marker, for wherever an icon or a heading already says what it is. @param {Question|Visit} it */
-export const wordsOf = (it) => it.type === 'question' ? it.text + answerLine(it) : it.who + (it.more === null ? '' : `\n${it.more}`)
-/** As it is kept in the note. @param {Question|Visit} it */
-export const asNote = (it) => `${it.type === 'visit' ? 'Visit' : it.answered ? 'Answered' : 'Question'}: ${wordsOf(it)}`
+/** Without the marker, for wherever an icon or a heading already says what it is. @param {Marked} it */
+export const wordsOf = (it) => isAboutPumping(it) ? pumpWords(it) : it.type === 'question' ? it.text + answerLine(it) : it.who + (it.more === null ? '' : `\n${it.more}`)
+/** As it is kept in the note. @param {Marked} it */
+export const asNote = (it) => isAboutPumping(it) ? pumpNote(it) : `${it.type === 'visit' ? 'Visit' : it.answered ? 'Answered' : 'Question'}: ${wordsOf(it)}`
 
 export const newQuestion = (/** @type {string} */ text) => asNote({ type: 'question', text: trim(text), answered: false, answer: null })
 export const newVisit = (/** @type {string} */ who) => asNote({ type: 'visit', who: trim(who), more: null })

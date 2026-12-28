@@ -58,6 +58,8 @@ import {
 } from './format.js'
 import { LONGEST_SITTING, SITTINGS_LOOK_BACK, addedTo, sittings, totalOf } from './sittings.js'
 import { noteWords } from './counting.js'
+import { isPumping } from './pumping.js'
+import { minutesOf, pumpNote, pumpedLine } from './pump.js'
 
 export * from './format.js'
 export * from './guide.js'
@@ -178,6 +180,7 @@ export function plan(state, action, now) {
     case 'logSleep': return logSleep(action, now)
     case 'logNappy': return logNappy(action, now)
     case 'logNote': return { saves: [], message: 'Note saved', ...one(entry({ kind: 'NOTE', start: at, note: action.text.trim() })) }
+    case 'logPump': return logPump(action, now)
     default: throw new Error(`Unknown action: ${action.type}`)
   }
 }
@@ -328,6 +331,13 @@ function logNappy(action, now) {
   const at = orNow(action.at, now)
   const nappy = entry({ kind: 'NAPPY', start: at, wet: action.wet, dirty: action.dirty, stool: action.dirty ? action.stool ?? null : null })
   return { message: `${nappyName(nappy)} nappy${nappy.stool ? `, ${lower(nappy.stool)}` : ''} saved${atTime(at, now)}`, ...one(nappy) }
+}
+
+/** The mother pumped, see js/pump.js. Without a time she has just finished, so it began as long ago as it took. */
+function logPump({ pumped, at = null }, now) {
+  const line = pumpedLine(pumped)
+  const start = orNow(at ?? now - (minutesOf(pumped) ?? 0) * MINUTE, now)
+  return { message: `Pumping saved${line && `, ${line}`}${at === null ? '' : atTime(start, now)}`, ...one(entry({ kind: 'NOTE', start, note: pumpNote(pumped) })) }
 }
 
 /**
@@ -751,11 +761,11 @@ export const amountStep = (amount, up) => (up ? amount < 5 : amount <= 5) ? 0.5 
  *
  * Feeds, nappies and notes belong to the window they start in (`from` inclusive, `to` exclusive). A whole feed is counted where it began, but every breastfeed's time and
  * bottle's amount where it was: so days always add up. Sleep is cut at the window's edges, and
- * overlapping sleeps are counted once. What is ahead of now hasn't happened yet, so it isn't counted.
+ * overlapping sleeps are counted once. What is ahead of now hasn't happened yet, so it isn't counted, and when she pumped is none of the baby's: js/pumping.js.
  * @param {Entry[]} entries @param {{ from: number, to: number }} window @param {number} now @returns {Summary}
  */
 export function summarise(entries, { from, to }, now) {
-  const inside = entries.filter((e) => e.start >= from && e.start < to && !isAhead(e, now)).sort(byStart)
+  const inside = entries.filter((e) => e.start >= from && e.start < to && !isAhead(e, now) && !isPumping(e)).sort(byStart)
   const breast = inside.filter((e) => e.kind === 'BREAST')
   const bottles = inside.filter((e) => e.kind === 'BOTTLE')
   const nappies = inside.filter((e) => e.kind === 'NAPPY')

@@ -19,13 +19,13 @@ const WHY_NOT = {
   denied: isComputer ? 'Notifications are turned off for Pickle. Allow them in this computer’s settings, and in the browser’s.' : 'Notifications are turned off for Pickle. In the iPhone’s Settings, tap Notifications, then Pickle, and turn on Allow Notifications.'.replace('iPhone', device === 'iPad' ? 'iPad' : 'iPhone'),
 };
 
-/** The switch is being turned, and which way. */
-let turning = null;
-/** The last "Try it now": when it was asked for, and whether it came. */
-let trial = null;
+/** Of feeds, and of when to pump: two wishes of this phone, each with a switch of its own. `since` is the version of Pickle on the Android phone that knows it.
+ * `turning`: the switch is being turned, and which way. `trial`: the last "Try it now", when it was asked for, and whether it came. */
+const FEEDS = { pump: false, since: '1.2.6', wish: () => app.log.push, turning: null, trial: null };
+const PUMPS = { pump: true, since: '1.2.13', wish: () => app.log.pumpPush, turning: null, trial: null };
 
 /** Asked for, and allowed. After a restore, or a new iPhone, the permission may be gone while the wish is still here: then it reads as off. */
-const isOn = () => Boolean(app.log.push?.on && Notification.permission === 'granted');
+const isOn = (of = FEEDS) => Boolean(of.wish()?.on && Notification.permission === 'granted');
 
 export const isReminding = () => !app.pretending && isOn();
 
@@ -33,26 +33,28 @@ const failed = (error) => tell(onThis(error instanceof NotSaved ? error.message 
 const work = (promise) => promise.catch(failed).finally(refresh);
 
 /** Has to ask before anything else happens, or iOS no longer counts it as an answer to the tap. */
-function turn(on) {
-  if (turning !== null || on === isOn()) return;
-  turning = on;
-  trial = null;
-  work((on ? turnOn(app.log, gapMinutes()).then((answer) => answer === 'default' && tell('Pickle needs your permission to remind you. Nothing has changed.')) : turnOff(app.log))
-    .finally(() => { turning = null; }));
+function turn(of, on) {
+  if (of.turning !== null || on === isOn(of)) return;
+  of.turning = on;
+  of.trial = null;
+  work((on ? turnOn(app.log, gapMinutes(), of.pump).then((answer) => answer === 'default' && tell('Pickle needs your permission to remind you. Nothing has changed.')) : turnOff(app.log, of.pump))
+    .finally(() => { of.turning = null; }));
   refresh();
 }
 
-function test() {
+function test(of) {
   if (app.log.sharing.state !== 'live') return tell('The two phones aren’t connected just now. Try again when it says Live under Sharing.');
-  trial = { at: Date.now(), came: false };
-  work(tryNow(app.log).catch((error) => { trial = null; throw error; }));
+  // What comes doesn't say which of the two it is about.
+  for (const it of [FEEDS, PUMPS]) it.trial = null;
+  of.trial = { at: Date.now(), came: false };
+  work(tryNow(app.log, of.pump).catch((error) => { of.trial = null; throw error; }));
   refresh();
 }
 
-function trialWords() {
+function trialWords({ trial, since }) {
   if (trial.came) return ['check', 'It came. Reminders work.'];
   if (Date.now() - trial.at < PATIENCE) return ['upload', 'Asked. Open Pickle on the Android phone, and it should come within a minute.'];
-  return ['circle-alert', 'Nothing has come. Check that the Android phone is online and has Pickle 1.2.6 or later, open Pickle there, then try again.'];
+  return ['circle-alert', `Nothing has come. Check that the Android phone is online and has Pickle ${since} or later, open Pickle there, then try again.`];
 }
 
 /** In a few words, for a closed row: [words, whether something is wrong]. Null while they are off. */
@@ -65,31 +67,47 @@ export function remindersInBrief() {
 }
 
 export function reminders() {
+  return h('div', { class: 'stack', key: 'reminders' }, h('p', null, onThis('Reminders on this phone')), theSwitch(FEEDS, 'Reminders', () => [
+    h('p', null, 'After the last feed began'),
+    choices('After the last feed began', GAPS, app.log.push.minutes, (minutes) => { setGap(minutes); work(setMinutes(app.log, minutes)); }, { wrap: true }),
+  ]));
+}
+
+/** On the page with the plan, by which it goes. Nobody else's phone reminds because of it. */
+export const pumpReminder = () => h('section', { class: 'card', key: 'reminder' }, h('div', null, h('h2', { class: 'title' }, onThis('Remind me on this phone')), h('p', { class: 'muted small' }, onThis('One nudge when the next is planned. Each phone has its own switch.'))),
+  theSwitch(PUMPS, 'Reminder to pump', () => null));
+export const isRemindingToPump = () => !app.pretending && Boolean(app.log.pumpPush?.on);
+/** Whoever no longer sees when to pump isn't to be told either. */
+export const stopPumpReminder = () => { if (isRemindingToPump()) work(turnOff(app.log, true)); };
+
+/** The switch, what stands in its way, and what belongs to it while it is on. */
+function theSwitch(of, name, inside) {
   const { log } = app;
   const why = app.pretending ? 'pretend' : missing({ home: onHomeScreen(), sharing: log.sharing.on });
-  const { push } = log;
-  const on = why ? false : turning ?? isOn();
-  return h('div', { class: 'stack', key: 'reminders' }, h('p', null, onThis('Reminders on this phone')),
-    why ? h('p', { class: 'muted small' }, WHY_NOT[why]) : [
-      choices('Reminders', [[false, 'Off'], [true, 'Remind me']], on, turn),
-      turning && h('p', { class: 'muted small', role: 'status' }, 'One moment.'),
-      !on && push?.stoppedThere && h('p', { class: 'small' }, 'They were stopped on the Android phone.'),
-      on && !turning && [
-        h('p', null, 'After the last feed began'),
-        choices('After the last feed began', GAPS, push.minutes, (minutes) => { setGap(minutes); work(setMinutes(log, minutes)); }, { wrap: true }),
-        pill('Try it now', test),
-        trial && h('div', { class: 'state', role: 'status' }, icon(trialWords()[0], 'muted'), h('p', { class: 'small' }, trialWords()[1])),
-      ],
-      h('p', { class: 'muted small' }, 'The Android phone sends it, so that one has to be switched on, online and have Pickle 1.2.6 or later. Don’t rely on it alone.'),
-      h('p', { class: 'muted small' }, isComputer ? 'Nothing comes while this computer is asleep or offline. A phone is better for this.' : `No sound while this ${device === 'iPad' ? 'iPad' : 'iPhone'} is on silent. A Focus, such as Sleep, holds it back unless you allow Pickle there: Settings, Focus, Apps.`),
-    ]);
+  const push = of.wish();
+  const { turning, trial } = of;
+  if (why) return h('p', { class: 'muted small' }, WHY_NOT[why]);
+  const on = turning ?? isOn(of);
+  return [
+    choices(name, [[false, 'Off'], [true, 'Remind me']], on, (it) => turn(of, it)),
+    turning && h('p', { class: 'muted small', role: 'status' }, 'One moment.'),
+    !on && push?.stoppedThere && h('p', { class: 'small' }, 'They were stopped on the Android phone.'),
+    on && !turning && [
+      inside(),
+      pill('Try it now', () => test(of)),
+      trial && h('div', { class: 'state', role: 'status' }, icon(trialWords(of)[0], 'muted'), h('p', { class: 'small' }, trialWords(of)[1])),
+    ],
+    h('p', { class: 'muted small' }, of.pump ? 'Only an Android phone in this log can send it: switched on, online and with Pickle 1.2.13 or later. Without one, nothing comes. Don’t rely on it alone.'
+      : 'The Android phone sends it, so that one has to be switched on, online and have Pickle 1.2.6 or later. Don’t rely on it alone.'),
+    h('p', { class: 'muted small' }, isComputer ? 'Nothing comes while this computer is asleep or offline. A phone is better for this.' : `No sound while this ${device === 'iPad' ? 'iPad' : 'iPhone'} is on silent. A Focus, such as Sleep, holds it back unless you allow Pickle there: Settings, Focus, Apps.`),
+  ];
 }
 
 /** Does nothing at all for those who haven't turned them on. */
 export function keepReminders(log) {
   let live = false;
   const look = () => {
-    if (document.hidden || !log.push?.on) return;
+    if (document.hidden || !(log.push?.on || log.pumpPush?.on)) return;
     renew(log).catch(() => {}); // The next time will do.
     // She's here, so what is still on the lock screen has done its work.
     navigator.serviceWorker?.getRegistration().then((it) => it?.getNotifications()).then((shown) => shown?.forEach((it) => it.close())).catch(() => {});
@@ -102,7 +120,8 @@ export function keepReminders(log) {
   document.addEventListener('visibilitychange', look);
   navigator.serviceWorker?.addEventListener('message', ({ data }) => {
     if (data === 'new address') look();
-    if (data === 'reminded: test' && trial) { trial.came = true; refresh(); }
+    const tried = [FEEDS, PUMPS].find((it) => it.trial);
+    if (data === 'reminded: test' && tried) { tried.trial.came = true; refresh(); }
   });
   look();
 }

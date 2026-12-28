@@ -15,6 +15,7 @@ import { DAY, HOUR, MILKS, MINUTE, addDays, capital, clock, dateOf, dayName, day
 import { dayWindow, details, periodText, summarise } from './domain.js'
 import { noteWords } from './counting.js'
 import { sittings, timeFed } from './sittings.js'
+import { isPumping } from './pumping.js'
 
 export const SPANS = /** @type {{ id: Span, label: string, days?: number }[]} */ ([
   { id: 'LAST_DAY', label: '24 hours', days: 1 }, { id: 'TODAY', label: 'Today' }, { id: 'YESTERDAY', label: 'Yesterday' },
@@ -59,7 +60,7 @@ function amounts(inFeeds, drunk) {
 
 /** The log, sorted out once for every question about it. What starts after `now` hasn't happened yet, so it isn't there. @param {Entry[]} entries @param {number} now */
 export function records(entries, now) {
-  const past = entries.filter((e) => e.start <= now).sort((a, b) => a.start - b.start)
+  const past = entries.filter((e) => e.start <= now && !isPumping(e)).sort((a, b) => a.start - b.start)
   const feeds = past.filter(isFeed)
   const nappies = past.filter((e) => e.kind === 'NAPPY')
   const gaps = (starts) => starts.slice(1).map((at, i) => ({ at, length: at - starts[i] }))

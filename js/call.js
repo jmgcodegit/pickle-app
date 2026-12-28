@@ -21,6 +21,7 @@
  *   `held` has the most pressing first, one of each kind, and `all` every rule that holds. With `quiet`, only what had already come up before it can be held.
  * @typedef {{ id: string, at: number, until: number }[]} Memory What this phone has put away, or was told: `id` from `at` on, `until` then.
  */
+import { isPumping } from './pumping.js'
 import { sittings } from './sittings.js'
 import { AHEAD, DAY, FORGOTTEN_FEED, HOUR, MINUTE, addDays, dateOf, dayOfLife, isAhead, isFeed, isRunning, momentOf } from './domain.js'
 
@@ -55,7 +56,7 @@ const asksFirst = (rule) => rule.test === 'countIn24h' && rule.level === 1
 export function callNow(rules, quiets, entries, born, memory, now, certain = []) {
   const only = certain.toSorted(pressing)
   const alone = only.length ? { held: only, all: only, quiet: null } : null
-  const past = entries.filter((it) => !isAhead(it, now)).sort((a, b) => a.start - b.start)
+  const past = entries.filter((it) => !isAhead(it, now) && !isPumping(it)).sort((a, b) => a.start - b.start)
   if (!past.length) return alone
   if (!born) return alone ?? { noBirthDate: true }
   const day = dayOn(born, now)

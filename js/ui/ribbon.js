@@ -5,6 +5,7 @@ import { widthInside } from './shell.js';
 import { room } from './size.js';
 import { DAY, HOUR, capital, clockHourName, elapsed, isFeed, isSpan } from '../format.js';
 import { SITTINGS_LOOK_BACK, sittings } from '../sittings.js';
+import { isPumping, pumpedIn } from '../pumping.js';
 
 const TOP = 17;
 const BAND = 24;
@@ -41,7 +42,7 @@ export function ribbon(entries, from, to, now, onOpen = null) {
       shown.filter((it) => it.kind === 'SLEEP').map((it) => block(it, 3, TOP, BAND, 'sleep')),
       shown.filter(isFeed).map((it) => block(it, 5, TOP - 3, BAND + 6, it.kind === 'BREAST' ? 'feed' : 'bottle')),
       shown.filter((it) => it.kind === 'NAPPY').map(nappy),
-      shown.filter((it) => it.kind === 'NOTE').map((it) => line(it.start, TOP + BAND + 1, TOP + BAND + 5, 'note')),
+      shown.filter((it) => it.kind === 'NOTE').map((it) => line(it.start, TOP + BAND + 1, TOP + BAND + 5, isPumping(it) ? 'pump' : 'note')),
       now >= from && now <= to && line(now, TOP - 5, TOP + BAND + 5, 'present')),
     h('span', { class: 'hours', 'aria-hidden': 'true' }, hours.map((at) => {
       const share = x(at) / WIDTH;
@@ -54,7 +55,7 @@ export function ribbon(entries, from, to, now, onOpen = null) {
 function inWords(shown, entries, from, to, now) {
   const count = (list, one, many) => list.length && `${list.length} ${list.length === 1 ? one : many}`;
   const of = (kind) => shown.filter((it) => it.kind === kind);
-  const what = [count(sittings(entries.filter((it) => it.start >= from - SITTINGS_LOOK_BACK)).filter((it) => it.start >= from && it.start < to), 'feed', 'feeds'), count(of('SLEEP'), 'sleep', 'sleeps'), count(of('NAPPY'), 'nappy', 'nappies'), count(of('NOTE'), 'note', 'notes')].filter(Boolean);
+  const what = [count(sittings(entries.filter((it) => it.start >= from - SITTINGS_LOOK_BACK)).filter((it) => it.start >= from && it.start < to), 'feed', 'feeds'), count(of('SLEEP'), 'sleep', 'sleeps'), count(of('NAPPY'), 'nappy', 'nappies'), count(of('NOTE').filter((it) => !isPumping(it)), 'note', 'notes'), count(of('NOTE').filter(pumpedIn), 'pump', 'pumps')].filter(Boolean);
   const when = to - now < 60_000 && to >= now && to - from <= DAY + 1 ? 'Last 24 hours' : capital(`${clockHourName(from)} to ${clockHourName(to)}`);
   return `${when}: ${what.join(', ') || 'nothing logged'}`;
 }

@@ -2,14 +2,15 @@
 import { h } from './dom.js';
 import { elephant, icon } from './pictures.js';
 import { bigDuration, choices, pill } from './bits.js';
-import { app, alter, go, isShown, perform, refresh } from './shell.js';
+import { app, alter, go, isShown, pane, perform, refresh } from './shell.js';
 import { markBadge, marks } from './marks.js';
 import { ribbon } from './ribbon.js';
 import { openBottle, openNote } from './quick.js';
 import { gapMinutes } from './gap.js';
 import { openGuide } from './guide.js';
 import { slot } from './slot.js';
-import { seen, tracksSleep } from './prefs.js';
+import { pumpTimer, seen, tracksPumping, tracksSleep } from './prefs.js';
+import { nextPumpLine, openPump, pumpCard } from './pump.js';
 import { sharingSign } from './sharing.js';
 import {
   ASK_FEED_AFTER, ASK_SLEEP_AFTER, DAY, HOUR, MINUTE, SIDES, age, babyName, clock, dateOf, dayName, describeFeed, duration, elapsed, feedingTime, guideFor, guideQuestion,
@@ -27,10 +28,13 @@ function view() {
   const { log } = app;
   const present = Date.now();
   const { feed, sleep } = log.running;
+  const pumping = pumpTimer();
   const last = lastWhole(log.entries, present);
   // Something just logged as "45 minutes ago" shouldn't read 44 until the next minute.
   const recent = seen(log.entries).filter((it) => it.start < present + HOUR && (it.end ?? present) > present - DAY && (it.start > present - DAY || it.kind === 'SLEEP' || it.kind === 'BREAST'));
   const who = marks(log);
+  const next = tracksPumping() && !pumping && nextPumpLine(present);
+  const nextIsBelow = next && buttonsStay(next, feed, sleep);
   const said = slot(log, present);
   const instead = (place, usual) => (said?.place === place ? said.card : usual);
   return h('div', { class: feed ? 'now feeding' : 'now' },
@@ -38,9 +42,29 @@ function view() {
     h('div', { class: 'middle' },
       feed && feedCard(feed, present, who, Boolean(sleep)),
       sleep && (feed && elapsed(sleep, present) < ASK_SLEEP_AFTER ? sleepRow(sleep, present, who) : sleepCard(sleep, present, who, Boolean(feed))),
-      !feed && (!last ? !sleep && welcome(log) : sleep ? lastFeedLine(last, present, who, log) : sinceLast(last, present, who, log)),
+      pumpCard(present),
+      !feed && (!last ? !sleep && !pumping && welcome(log) : sleep || pumping ? lastFeedLine(last, present, who, log) : sinceLast(last, present, who, log)),
+      !nextIsBelow && next,
       instead('ribbon', recent.length > 0 && !isShown('timeline') && ribbon(seen(log.entries).filter((it) => it.start > present - DAY - SITTINGS_LOOK_BACK), present - DAY, present, present, () => go('timeline')))),
-    tiles(log, present, feed, sleep));
+    tiles(log, present, feed, sleep), nextIsBelow && next);
+}
+
+/** Whether when to pump next has to go under the buttons, because above them it would push them down: with large letters, or on a small phone. Settled before anyone sees it. */
+let moved = { about: '', isBelow: false };
+function buttonsStay(line, feed, sleep) {
+  const page = pane('now');
+  const about = [line.textContent, feed?.id, sleep?.id, page.clientWidth, page.clientHeight, document.documentElement.style.fontSize].join(' ');
+  if (moved.about !== about) moved = { about, isBelow: false };
+  if (!moved.isBelow) queueMicrotask(() => {
+    if (moved.about !== about || moved.isBelow || !document.querySelector('.now .next-pump')) return;
+    // Kind words, and what's new, only have the room that nothing else needs.
+    const others = [...page.querySelectorAll('.now > :is(.kind, .aside:not(.call)):not([hidden])')];
+    for (const it of others) it.hidden = true;
+    moved.isBelow = page.scrollHeight > page.clientHeight;
+    for (const it of others) it.hidden = false;
+    if (moved.isBelow) refresh();
+  });
+  return moved.isBelow;
 }
 
 const header = (log, present) => h('header', null,
@@ -125,14 +149,16 @@ function tiles(log, present, feed, sleep) {
   const next = suggestedSide(log.entries, present);
   const tile = (words, pictures, onclick, said, more = '') => h('button', { class: words === 'Note' && (sleep || tracksSleep()) ? 'tile note' : `tile ${more}`.trim(), onclick, 'aria-label': said }, h('span', { class: 'icons' }, pictures.map(([name, tint]) => icon(name, tint))), words);
   const nappy = (words, wet, dirty) => tile(words, [wet && ['droplet', 'wet'], dirty && ['dirty', 'dirty']].filter(Boolean), () => perform({ type: 'logNappy', wet, dirty }), `${words} nappy`);
+  /** Only once it is asked for. Then the ones beside it are narrower, and nothing else moves. */
+  const pump = tracksPumping() && tile('Pump', [['pump', 'pump']], openPump);
   return h('div', { class: 'tiles' },
     h('div', { class: 'seamed' }, SIDES.map((side) => sideTile(side, feed, next))),
     !sleep && !tracksSleep() ? [
-      h('div', { class: 'row', key: 'others' }, tile('Bottle', [['milk', 'bottle']], openBottle, null, 'wide'), tile('Note', [['notebook-pen', 'note']], openNote)),
+      h('div', { class: 'row', key: 'others' }, tile('Bottle', [['milk', 'bottle']], openBottle, null, pump ? '' : 'wide'), pump, tile('Note', [['notebook-pen', 'note']], openNote)),
       h('div', { class: 'seamed nappies large', key: 'nappies' }, nappy('Wet', true, false), nappy('Dirty', false, true), nappy('Mixed', true, true))]
     : [h('div', { class: 'row', key: 'first' },
       sleep ? tile('Awake', [['sun', 'sleep']], () => perform({ type: 'stopSleep' })) : tile('Sleep', [['moon', 'sleep']], () => perform({ type: 'startSleep' })),
-      tile('Bottle', [['milk', 'bottle']], openBottle)),
+      tile('Bottle', [['milk', 'bottle']], openBottle), pump),
     h('div', { class: 'row', key: 'second' }, h('div', { class: 'seamed nappies' }, nappy('Wet', true, false), nappy('Dirty', false, true), nappy('Mixed', true, true)), tile('Note', [['notebook-pen', 'note']], openNote))]);
 }
 

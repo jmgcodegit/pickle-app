@@ -6,7 +6,8 @@ import { app, go, isShown, openSheet, perform, refresh, undoLast } from './shell
 import { openBottle, openNote } from './quick.js';
 import { goToToday, openAddHere, turn } from './timeline.js';
 import { sideTapped } from './now.js';
-import { tracksSleep } from './prefs.js';
+import { tracksPumping, tracksSleep } from './prefs.js';
+import { openPump } from './pump.js';
 import { isPaused } from '../domain.js';
 
 const KEY = 'pickle-keys';
@@ -31,6 +32,7 @@ const LOG = [
   ['D', 'Dirty nappy', nappy(false, true)],
   ['M', 'Mixed nappy', nappy(true, true)],
   ['N', 'Note', openNote],
+  ['X', 'Pump (express milk)', openPump, tracksPumping],
   ['Z', 'Asleep, or awake again', () => perform({ type: app.log.running.sleep ? 'stopSleep' : 'startSleep' }), () => tracksSleep() || app.log.running.sleep],
   ['S', 'Say or type what happened', () => app.say()],
   ['U', 'Undo the last thing', undoLast],
@@ -51,7 +53,7 @@ export function openKeys() {
   const rows = (name, all) => h('section', { class: 'section' }, h('h3', null, name), h('dl', { class: 'keys' }, all.map(([key, what]) => h('div', null, h('dt', null, h('kbd', null, key)), h('dd', null, what)))));
   const sheet = openSheet('Keyboard', () => [
     h('div', { class: 'body' }, h('h2', { class: 'title' }, 'Keyboard'),
-      h('div', { class: 'two' }, rows('To log', LOG.filter(([key]) => key !== 'Z' || tracksSleep())),
+      h('div', { class: 'two' }, rows('To log', LOG.filter(([key]) => (key !== 'Z' || tracksSleep()) && (key !== 'X' || tracksPumping()))),
         h('div', { class: 'stack loose' }, rows('To look', LOOK), rows('Anywhere', [['Enter', 'Save'], ['Esc', 'Close'], ['?', 'This list']]))),
       h('div', { class: 'section' }, h('p', null, 'Single keys'), choices('Single keys', [[true, 'On'], [false, 'Off']], isOn, (on) => { setOn(on); sheet.draw(); }),
         h('p', { class: 'muted small' }, 'Turn them off if you use voice control, or often hit a key by mistake. Enter and Esc still work.'))),

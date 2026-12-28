@@ -3,6 +3,7 @@ import {
   HOUR, MINUTE, SIDES, addDays, age, clock, dateOf, dayAndTime, dayName, dayWindow, daysBetween, duration, elapsed, feedingTime, isRunning, label, ml, nappyName, summarise,
 } from './domain.js'
 import { noteWords, withWords } from './counting.js'
+import { isPumping } from './pumping.js'
 import { sittings } from './sittings.js'
 import { finerPoints, firstAverages, moreAverages, records } from './stats.js'
 
@@ -102,7 +103,7 @@ export function askText(entries, { now, baby, sleep, question = '', days = 7, no
   const say = (text, most) => cut(without(words(text), hidden), most)
   const log = records(entries, now)
   const span = `DAYS_${days}`
-  const told = entries.filter((e) => e.start <= now && (sleep || e.kind !== 'SLEEP'))
+  const told = entries.filter((e) => e.start <= now && !isPumping(e) && (sleep || e.kind !== 'SLEEP'))
     .map((e) => notes && noteWords(e)?.trim() ? e : e.kind === 'NOTE' ? null : withWords(e, null)).filter(Boolean)
     .sort((a, b) => a.start - b.start || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   const day = (at) => dayName(dateOf(at))

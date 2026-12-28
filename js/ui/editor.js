@@ -10,10 +10,13 @@ import { kindChoice } from './meaning.js';
 import { mayChange, whyNot } from './may.js';
 import { nameOfNote, noteText } from './marked.js';
 import { partOfFeed } from './partof.js';
+import { clockFields } from './clock.js';
+import { pumpAdder, pumpedFields } from './pump.js';
 import { noteWords, withWords } from '../counting.js';
+import { pumpedIn } from '../pumping.js';
 import {
   MINUTE, NOT_YET, SIDES, addDays, changeEntry, clock, dateOf, dayAndTime, dayAside, detail, duration, elapsed, endAt, ending, feedingTime, isChanged, isFeed, isReady, isRunning, isSpan, label,
-  mergeEdit, newEntry, onDate, otherSide, saveEntry, shortDay, startAt, tidied, timeOf, title, withExtraSegment, withRoomFor, withSegmentLength, withSegmentSide, withTimes, withoutSegment,
+  mergeEdit, newEntry, onDate, otherSide, saveEntry, shortDay, startAt, tidied, title, withExtraSegment, withRoomFor, withSegmentLength, withSegmentSide, withTimes, withoutSegment,
 } from '../domain.js';
 
 const KINDS = ['BREAST', 'BOTTLE', 'SLEEP', 'NAPPY', 'NOTE'];
@@ -25,7 +28,7 @@ export function openAdd(at) {
     h('div', { class: 'body' }, h('h2', { class: 'title head' }, 'Add'), h('div', { class: 'stack' }, KINDS.filter((kind) => kind !== 'SLEEP' || tracksSleep()).map((kind) => {
       const example = { kind };
       return h('button', { class: 'pill plain', onclick: () => { sheet.close(); openEditor(newEntry(app.log.entries, kind, at, Date.now()), true); } }, badge(example), h('span', null, label(kind)));
-    }))),
+    }), pumpAdder((note) => { sheet.close(); openEditor({ ...newEntry(app.log.entries, 'NOTE', at, Date.now()), note }, true); }))),
     h('div', { class: 'foot' }, pill('Cancel', () => sheet.close(), { quiet: true })),
   ]);
 }
@@ -63,11 +66,15 @@ export function openEditor(original, isNew = false) {
     return [
       h('div', { class: 'body' }, h('div', { class: 'head' }, badge(original), h('h2', { class: 'title' }, original.kind === 'NOTE' ? nameOfNote(original) : title(original))),
         h('p', null, dayAndTime(start) + (end ? ` to ${clock(end)}` : isRunning(original) ? ', still going' : '')),
-        about && h('p', null, about), note?.trim() && h('p', { class: 'whole-note' }, noteText(original)),
+        about && h('p', null, about), note?.trim() && noteText(original) && h('p', { class: 'whole-note' }, noteText(original)),
         transcript?.trim() && transcript !== note && h('p', { class: 'muted small' }, `Heard “${transcript}”`), h('p', { class: 'muted' }, whyNot(original))),
       h('div', { class: 'foot' }, pill('Close', () => sheet.close())),
     ];
   };
+
+  /** Whether it was opened as a pump. One that is typed into a note stays words until it is saved, or the field would go from under her fingers. */
+  const pump = pumpedIn(original) && pumpedFields(original);
+  const name = (it) => pump && it.kind === 'NOTE' ? (isNew ? 'Add when she pumped' : 'Pumped') : isNew ? `Add a ${label(it.kind).toLowerCase()}` : label(it.kind);
 
   const view = () => {
     const now = Date.now();
@@ -78,9 +85,9 @@ export function openEditor(original, isNew = false) {
       value: noteWords(draft) ?? '', oninput: (e) => { draft = withWords(draft, e.target.value); leaving = false; sheet.draw(); }, key: 'note' });
     return [
       h('div', { class: 'body' },
-        h('div', { class: 'head' }, badge(draft), h('h2', { class: 'title' }, isNew ? `Add a ${label(draft.kind).toLowerCase()}` : label(draft.kind))),
+        h('div', { class: 'head' }, badge(draft), h('h2', { class: 'title' }, name(draft))),
         // The words are the point of a note and the amount of a bottle, so those come before the time.
-        draft.kind === 'NOTE' && [note, kindChoice(draft.note ?? '', (it) => set({ ...draft, note: it }))],
+        pump ? pump(draft, set) : draft.kind === 'NOTE' && [note, kindChoice(draft.note ?? '', (it) => set({ ...draft, note: it }))],
         draft.kind === 'BOTTLE' && [amountFields(draft.amountMl, (amountMl) => set({ ...draft, amountMl })), milkChoice(draft.milk, (milk) => set({ ...draft, milk }))],
         draft.kind === 'NAPPY' && nappyFields(),
         times(now),
@@ -163,15 +170,4 @@ export function openEditor(original, isNew = false) {
     saves: true,
     onAway: () => { if (leaving || !isNew && !mayChange(original) || !(isNew ? isReady(draft) && draft !== original : isChanged(original, draft) || draft.kind !== original.kind)) return true; leaving = true; return false; },
   });
-}
-
-/** Hours and minutes to type, and am or pm to tap: always by the 12-hour clock, whatever the phone is set to. */
-function clockFields(at, name, onTime) {
-  const [hours, minutes] = timeOf(at).split(':').map(Number);
-  const read = (row) => { const [hour, minute] = [...row.querySelectorAll('input')].map((it) => parseInt(it.value, 10)); return hour >= 1 && hour <= 12 && minute >= 0 && minute <= 59 ? [hour, minute] : null; };
-  const choose = (row, pm) => { const time = read(row); if (time) onTime(`${String((time[0] % 12) + (pm ? 12 : 0)).padStart(2, '0')}:${String(time[1]).padStart(2, '0')}`); };
-  const field = (words, value) => h('input', { class: 'field', inputmode: 'numeric', autocomplete: 'off', maxlength: 2, enterkeyhint: 'done', 'aria-label': `${name}, ${words}`, value,
-    onfocusin: (e) => e.target.select(), onchange: (e) => choose(e.target.parentNode, hours >= 12), onkeydown: (e) => e.key === 'Enter' && e.target.blur() });
-  const half = (words, pm) => h('button', { class: 'choice', role: 'radio', 'aria-checked': String(hours >= 12 === pm), onclick: (e) => { const row = e.target.parentNode; document.activeElement?.blur(); choose(row, pm); } }, words);
-  return h('div', { class: 'clock', role: 'group', 'aria-label': `${name}, typed`, key: 'clock' }, field('hour', String(hours % 12 || 12)), field('minutes', String(minutes).padStart(2, '0')), half('am', false), half('pm', true));
 }

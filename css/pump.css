@@ -1,0 +1,24 @@
+/* Pumping: the sheet, the timer, the line on the first screen, the card in the Summary and the page with the plan. --pump is in css/app.css. */
+.ribbon .pump { stroke: var(--pump); stroke-width: 2; }
+.block.is-note.is-pump { --tint: var(--pump); }
+
+.pump-fields .sides .choice { min-height: 60px; font-size: 1rem; font-weight: 600; }
+.pump-fields .choice { padding-inline: 4px; flex: 1 1 0; }
+.said-so { color: var(--text); text-align: right; }
+.of-side { display: flex; align-items: center; gap: 8px; } .of-side > b { width: 3rem; flex: none; } .of-side > .time-row { flex: 1; min-width: 0; }
+.row.either { flex-wrap: wrap; } .row.either > * { flex: 1 1 8.5rem; }
+
+.timer.pumping { padding: 12px; gap: 10px; border-radius: 28px; }
+.timer.pumping .top { gap: 12px; } .timer.pumping .top > div { padding-left: 0; }
+.timer.pumping .pill { width: auto; flex: none; background: color-mix(in srgb, var(--pump) 24%, transparent); }
+.next-pump { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 10px; text-align: left; } .next-pump > span { flex: 1; min-width: 0; } .next-pump .icon:first-child { width: 1.2rem; height: 1.2rem; }
+
+.later { gap: 10px; padding: 16px 20px; } .later dl { display: flex; flex-direction: column; gap: 10px; }
+.later dl > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; } .later dt { min-width: 5.2rem; } .later dd { flex: 1 1 11rem; font-weight: 600; }
+.planning { gap: 12px; } .choice.of-day { flex: 0 1 auto; padding-inline: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; } .choice.of-day:disabled { opacity: 1; }
+.pump-plan > .card { gap: 12px; } .quoted { display: flex; flex-direction: column; gap: 2px; } .quoted blockquote { margin: 0; }
+.now > .next-pump { margin-top: 12px; }
+/* As large as fits beside each other on a small phone with large letters. */
+.pumped .numbers { grid-template-columns: auto 1fr; column-gap: 32px; } .pumped .numbers b { font-size: min(2.35rem, 10.5vw); }
+.pumped .next-pump { margin-bottom: -8px; }
+.pump-start .at { font-size: min(1.4rem, 8vw); }

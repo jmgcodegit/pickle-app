@@ -17,11 +17,12 @@ import { latest } from '../latest.js';
 import { numbersOf } from '../midwife.js';
 import { barChart, guideKey, sign } from './charts.js';
 import { milkCard } from './milk.js';
+import { pumpingCard, pumpingOf } from './pumpcard.js';
 import { weightCard } from './weight.js';
 import { drunk } from '../targets.js';
 import { TOO_FEW_DAYS, trends } from '../trends.js';
 import { weightWords, weights } from '../weights.js';
-import { expectOpen, seen, setExpectOpen, tracksSleep } from './prefs.js';
+import { expectOpen, seen, setExpectOpen, tracksPumping, tracksSleep } from './prefs.js';
 import {
   HOUR, MINUTE, aheadOf, babyAndAge, dateOf, dayWindow, dayAndTime, dayName, dayOfLife, duration, guideFor, guideWords, lastDayWindow, lastWeek, ml, narrowDuration, noteHeading, summarise, title, briefDayName,
 } from '../domain.js';
@@ -37,7 +38,7 @@ let kept = null;
 
 /** Everything that has to be counted. A running timer redraws the screen every second, but none of this changes within a minute. */
 function counted(entries, now) {
-  const about = [entries, span, tracksSleep(), app.log.baby.born, Math.floor(now / MINUTE)];
+  const about = [entries, span, tracksSleep(), tracksPumping(), app.log.baby.born, Math.floor(now / MINUTE)];
   if (kept && kept.about.every((it, i) => it === about[i])) return kept;
   const sleep = tracksSleep();
   const log = records(entries, now);
@@ -57,6 +58,7 @@ function counted(entries, now) {
     drunk: drunk(entries, { born, span, now, weights: known, log }), trends: trends(entries, log, bars, { born, weights: known, span, now }),
     lastDay: summarise(entries, lastDayWindow(now), now),
     week: lastWeek(entries, now, app.log.baby),
+    pumping: tracksPumping() ? pumpingOf(entries, now) : null,
   });
 }
 
@@ -85,6 +87,7 @@ function view() {
   const bars = !all.isEmpty && charts(all);
   const rest = [
     !all.isEmpty && notes(sums),
+    all.pumping && pumpingCard(all.pumping, now),
     all.weightWords && weightCard(all.weights, all.weightWords),
     h('div', { class: 'stack', key: 'visit' }, pill('For the midwife', openMidwife, { icon: 'stethoscope', main: true }), askedRow(all.asking)),
     !all.isEmpty && h('div', { class: 'row sending', key: 'send' }, navigator.share && pill('Share as text', share), pill('Copy', copy), pill('Ask an AI', openAsk)),

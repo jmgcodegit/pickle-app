@@ -107,31 +107,37 @@ export async function queueAll(t) {
   for (const store of ['entries', 'gone', 'people']) for (const id of await t.ids(store)) t.put('unsent', { id })
   for (const role of await roles(t)) t.put('unsent', { id: idOfRole(role) })
   for (const { item } of (await adminBook(t)).lines) t.put('unsent', { id: idOf(item) })
-  const mine = await push(t)
-  if (mine?.on) t.put('unsent', { id: mine.id })
+  for (const mine of await pushes(t)) if (mine.on) t.put('unsent', { id: mine.id })
 }
 
+/** Under what the wish to be reminded of feeds is kept, and the one of when to pump. */
+export const PUSH = 'push'
+export const PUMP_PUSH = 'push for pumping'
+
 /** Where and when this phone wants to be reminded, or null if it never did. Kept beside the log, so it is in no backup. */
-const push = async (t) => (await t.get('kept', 'push'))?.value ?? null
+const push = async (t, which) => (await t.get('kept', which))?.value ?? null
+const pushes = async (t) => (await Promise.all([PUSH, PUMP_PUSH].map((which) => push(t, which)))).filter(Boolean)
 
 /** Sends [change] of it as a new version. */
-export async function savePush(t, change) {
-  const old = await push(t)
+export async function savePush(t, change, which = PUSH) {
+  const old = await push(t, which)
   const next = { ...old, stoppedThere: false, ...change, updatedAt: Math.max(Date.now(), (old?.updatedAt ?? -1) + 1) }
-  await keep(t, 'push', next)
+  await keep(t, which, next)
   t.put('unsent', { id: next.id })
 }
 
 /** The other phones' are none of this one's business. Its own comes back changed if someone switched it off on the Android phone. */
 async function receivePush(t, theirs) {
-  const mine = theirs.length ? await push(t) : null
-  const newest = theirs.filter((it) => it.id === mine?.id).sort((a, b) => a.updatedAt - b.updatedAt).at(-1)
-  if (newest && compare({ push: newest }, { push: mine }) > 0) await keep(t, 'push', { ...newest, stoppedThere: mine.on && !newest.on })
+  for (const which of theirs.length ? [PUSH, PUMP_PUSH] : []) {
+    const mine = await push(t, which)
+    const newest = theirs.filter((it) => it.id === mine?.id).sort((a, b) => a.updatedAt - b.updatedAt).at(-1)
+    if (newest && compare({ push: newest }, { push: mine }) > 0) await keep(t, which, { ...newest, stoppedThere: mine.on && !newest.on })
+  }
 }
 
 /** This phone stops sharing, and nobody else can remind it. */
 export async function stopPush(t) {
-  if ((await push(t))?.on) await savePush(t, { on: false })
+  for (const which of [PUSH, PUMP_PUSH]) if ((await push(t, which))?.on) await savePush(t, { on: false }, which)
 }
 
 /** What was said about who may do what: the newest for each person. Kept beside the family, so it goes when sharing stops. */
@@ -282,12 +288,12 @@ export async function unsent(t) {
   const items = []
   const said = new Map((await roles(t)).map((role) => [idOfRole(role), role]))
   const beside = new Map((await adminBook(t)).lines.map(({ item }) => [idOf(item), item]))
-  const reminders = await push(t)
+  const reminders = new Map((await pushes(t)).map((it) => [it.id, it]))
   for (const id of await t.ids('unsent')) {
     const [mine, person] = await Promise.all([here(t, id), t.get('people', id)])
     if (mine) items.push(mine)
     if (person) items.push({ person })
-    if (id === reminders?.id) items.push({ push: reminders })
+    if (reminders.has(id)) items.push({ push: reminders.get(id) })
     if (said.has(id)) items.push({ role: said.get(id) })
     if (beside.has(id)) items.push(beside.get(id))
   }
@@ -298,7 +304,7 @@ export async function unsent(t) {
 export async function markSent(t, sent) {
   for (const item of sent) {
     const id = idOf(item)
-    const mine = item.push ? { push: await push(t) }
+    const mine = item.push ? (await pushes(t)).filter((it) => it.id === id).map((it) => ({ push: it }))[0]
       : item.role ? (await roles(t)).filter((r) => idOfRole(r) === id).map((role) => ({ role }))[0]
       : item.claim || item.phone ? (await adminBook(t)).lines.find((it) => idOf(it.item) === id)?.item
       : item.person ? await t.get('people', id).then((person) => person && { person }) : await here(t, id)

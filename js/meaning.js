@@ -5,16 +5,17 @@
  * The same as domain/NoteMeaning.kt and domain/Fever.kt in the Android app, rule for rule: test/notes-cases.json holds both to it. Pure, like domain.js.
  *
  * @typedef {import('./format.js').Entry} Entry
- * @typedef {'TEMPERATURE'|'WEIGHT'|'MEDICINE'|'VISIT'|'QUESTION'|'MILESTONE'|'SICK'|'PLAIN'} NoteKind
+ * @typedef {'TEMPERATURE'|'WEIGHT'|'MEDICINE'|'VISIT'|'QUESTION'|'MILESTONE'|'SICK'|'PLAIN'|'PUMP'} NoteKind  PUMP is the mother's: she pumped, or when she means to. Never anything the baby had.
  * @typedef {{ kind: NoteKind, heading: string, rest: string, visitor: string|null, chosen: boolean }} NoteMeaning
  *   heading: short, "36.9 °C" or "Midwife visit". rest: what else the note says, or all of it where nothing can be left out without losing sense, or the name of
  *   the kind if there is nothing else. visitor: who came, if the words tell of a visit, whatever else they are about. chosen: by hand, with a marker word.
  */
-import { HOUR, dateOf } from './format.js'
+import { HOUR, dateOf, ml } from './format.js'
 import { readMarked, wordsOf } from './marked.js'
+import { mlOf } from './pump.js'
 
 /** @type {Record<NoteKind, string>} */
-export const NOTE_KINDS = { TEMPERATURE: 'Temperature', WEIGHT: 'Weight', MEDICINE: 'Medicine', VISIT: 'Visit', QUESTION: 'Question', MILESTONE: 'Milestone', SICK: 'Unwell', PLAIN: 'Note' }
+export const NOTE_KINDS = { TEMPERATURE: 'Temperature', WEIGHT: 'Weight', MEDICINE: 'Medicine', VISIT: 'Visit', QUESTION: 'Question', MILESTONE: 'Milestone', SICK: 'Unwell', PLAIN: 'Note', PUMP: 'Pumping' }
 
 const known = new Map()
 /** The same few notes are drawn again and again. @param {string|null|undefined} text @returns {NoteMeaning} */
@@ -36,8 +37,9 @@ function work(said) {
   const { kind } = marker
   const label = NOTE_KINDS[kind]
   const content = said.slice(marker.length).trim()
-  const marked = kind === 'QUESTION' || kind === 'VISIT' ? readMarked(said) : null
-  const read = marked ? make(kind, label, wordsOf(marked), marked.who ?? null)
+  const marked = kind === 'QUESTION' || kind === 'VISIT' || kind === 'PUMP' ? readMarked(said) : null
+  const read = marked && kind === 'PUMP' ? make(kind, marked.type === 'pumpPlan' ? 'Pumping plan' : ['Pumped', mlOf(marked) !== null && ml(mlOf(marked))].filter(Boolean).join(' '), wordsOf(marked))
+    : marked ? make(kind, label, wordsOf(marked), marked.who ?? null)
     : kind === 'TEMPERATURE' ? measured(temperatures(content, true), kind, content)
       : kind === 'WEIGHT' ? measured(weights(content, true), kind, content)
         : kind === 'MEDICINE' ? medicine(content, true) : null
@@ -424,12 +426,12 @@ function sickness(text) {
 /** What there is to choose from after "Automatic". The note then begins with that word. @type {NoteKind[]} */
 export const NOTE_CHOICES = ['TEMPERATURE', 'WEIGHT', 'MEDICINE', 'VISIT', 'QUESTION', 'MILESTONE', 'PLAIN']
 
-const marked = re(String.raw`^(temperature|weight|medicine|milestone|note|visit|question|answered) *:`)
+const marked = re(String.raw`^(temperature|weight|medicine|milestone|note|visit|question|answered|pumped|pumping plan) *:`)
 
 /** @returns {{ kind: NoteKind, length: number }|null} */
 function markerOf(text) {
   const found = marked.exec(plain(text))
-  return found && { kind: found[1] === 'answered' ? 'QUESTION' : NOTE_CHOICES.find((it) => plain(NOTE_KINDS[it]) === found[1]), length: found[0].length }
+  return found && { kind: found[1] === 'answered' ? 'QUESTION' : found[1].startsWith('pump') ? 'PUMP' : NOTE_CHOICES.find((it) => plain(NOTE_KINDS[it]) === found[1]), length: found[0].length }
 }
 
 /** What was chosen, or null for "Automatic". @param {string|null|undefined} text @returns {NoteKind|null} */

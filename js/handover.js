@@ -15,6 +15,8 @@ import {
 import { agoAndWhen } from './ago.js'
 import { noteWords } from './counting.js'
 import { questionOf } from './marked.js'
+import { pumpedLine } from './pump.js'
+import { isPumping, nextPumps, nextWords, pumpedIn, pumps } from './pumping.js'
 import { SHORT_MILK, partsInWords, sittings } from './sittings.js'
 
 /** Away for this long is worth a word about what happened since. */
@@ -59,7 +61,7 @@ const KINDS = ['BREAST', 'BOTTLE', 'SLEEP', 'NAPPY', 'NOTE']
 const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 /** Whatever began, or was added or changed, since then, whoever did it. By start. */
 const newsOf = (entries, since, now, sleep) => entries
-  .filter((e) => !isAhead(e, now) && (sleep || e.kind !== 'SLEEP' || isRunning(e)) && (e.start >= since || (e.updatedAt >= since && e.start >= since - ADDED_LATE)))
+  .filter((e) => !isAhead(e, now) && !isPumping(e) && (sleep || e.kind !== 'SLEEP' || isRunning(e)) && (e.start >= since || (e.updatedAt >= since && e.start >= since - ADDED_LATE)))
   .sort((a, b) => a.start - b.start || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || byId(a, b))
 
 /** What there is of whole feeds among [news], oldest first: only the parts that are new. A feed that had begun before counts all the same, or a top-up would be passed over. */
@@ -89,9 +91,10 @@ export function sinceLine(entries, since, now, { sleep = false } = {}) {
 
 /**
  * [entries] are all there are, because a question can be old. Without [since] it is about the last 12 hours.
- * @param {Entry[]} entries @param {{ now: number, since: number|null, baby: import('./format.js').Baby, sleep?: boolean, gapMinutes?: number, countFromStart?: boolean }} about @returns {Handover}
+ * @param {Entry[]} entries @param {{ now: number, since: number|null, baby: import('./format.js').Baby, sleep?: boolean, gapMinutes?: number, countFromStart?: boolean, pumping?: boolean }} about
+ *   pumping: whether this phone shows that. Only a parent is told then, never a midwife, who takes over the baby. @returns {Handover}
  */
-export function handover(entries, { now, since, baby, sleep = false, gapMinutes = 180, countFromStart = true }) {
+export function handover(entries, { now, since, baby, sleep = false, gapMinutes = 180, countFromStart = true, pumping = false }) {
   const past = entries.filter((e) => !isAhead(e, now)).sort((a, b) => a.start - b.start || byId(a, b))
   const last = (test) => past.findLast(test)
   const from = since ?? now - BY_HAND
@@ -104,6 +107,9 @@ export function handover(entries, { now, since, baby, sleep = false, gapMinutes 
   const side = suggestedSide(past, now)
   const feeds = newParts(past, news)
   const hadIn = (parts) => partsInWords(parts, (e) => had(e, now))
+  const forParent = pumping && since !== null
+  const pumped = forParent ? pumps(past, now).findLast((e) => now - e.start < DAY) : null
+  const pumpNext = forParent ? nextPumps(past, now) : null
   const next = !feeding && lastFeed && nextFeedIn(lastFeed, { gapMinutes, countFromStart }, now)
   return {
     title: babyAndAge(baby, dateOf(now)),
@@ -118,6 +124,8 @@ export function handover(entries, { now, since, baby, sleep = false, gapMinutes 
       next && ['Next feed', next],
       ['Last wet nappy', wet ? agoAndWhen(wet.start, now) : NONE_YET],
       ['Last poo', poo ? agoAndWhen(poo.start, now) + (poo.stool ? ` · ${label(poo.stool).toLowerCase()}` : '') : NONE_YET],
+      pumped && ['Last pump', [agoAndWhen(pumped.start, now), pumpedLine(pumpedIn(pumped))].filter(Boolean).join(' · ')],
+      pumpNext && ['Next pump', nextWords(pumpNext, now).replace(/^Next pump:? /, '')],
     ].filter(Boolean).map(([name, value]) => ({ label: name, value })),
     feeds: feeds.length === 0 ? null : {
       heading: since === null ? 'Feeds in the last 12 hours' : `Feeds since ${moment(from, now)}`, total: total(feeds.flat(), feeds.length, now),

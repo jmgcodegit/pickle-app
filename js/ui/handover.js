@@ -5,7 +5,7 @@ import { sign } from './charts.js';
 import { choices, pill } from './bits.js';
 import { app, openSheet, refresh, tell } from './shell.js';
 import { gapMinutes } from './gap.js';
-import { tracksSleep } from './prefs.js';
+import { tracksPumping, tracksSleep } from './prefs.js';
 import { HAND_TO, ONLY_LOGGED, QUESTIONS_TO_ASK, awaySince, closed, handover, handoverText, opened, putAway, sinceFor, sinceLine, visitsFrom, visitsText } from '../handover.js';
 import { MINUTE } from '../domain.js';
 
@@ -42,7 +42,7 @@ export function sinceCard(log, now) {
     h('button', { class: 'round', 'aria-label': 'Put this away', onclick: done }, icon('x', 'muted', 'small'))) : null;
 }
 
-const PICTURES = { 'Feeding now': ['baby', 'feed'], 'Asleep now': ['moon', 'sleep'], 'Last feed': ['baby', 'feed'], 'Next side': ['arrow-left-right', 'feed'], 'Next feed': ['clock', 'feed'], 'Last wet nappy': ['droplet', 'wet'], 'Last poo': ['dirty', 'dirty'] };
+const PICTURES = { 'Feeding now': ['baby', 'feed'], 'Asleep now': ['moon', 'sleep'], 'Last feed': ['baby', 'feed'], 'Next side': ['arrow-left-right', 'feed'], 'Next feed': ['clock', 'feed'], 'Last wet nappy': ['droplet', 'wet'], 'Last poo': ['dirty', 'dirty'], 'Last pump': ['pump', 'pump'], 'Next pump': ['clock', 'pump'] };
 const NOTE = ['notebook-pen', 'note'];
 
 const TO = 'pickle-hand-to';
@@ -65,7 +65,7 @@ const takingOver = (parent, choose) => h('div', { class: 'stack', key: 'to' },
 /** The card for whoever takes over. [since] is when this phone was last here, if that was why it opened; else as far back as whoever takes over needs, which can be chosen. */
 export function openHandover(since = null) {
   let parent = handTo() === 'MIDWIFE' ? 'TWO_FEEDS' : handTo();
-  const facts = (now = Date.now()) => handover(app.log.entries, { now, since: since ?? sinceFor(handTo(), app.log.entries, now), baby: app.log.baby, sleep: tracksSleep(), gapMinutes: gapMinutes() });
+  const facts = (now = Date.now()) => handover(app.log.entries, { now, since: since ?? sinceFor(handTo(), app.log.entries, now), baby: app.log.baby, sleep: tracksSleep(), gapMinutes: gapMinutes(), pumping: tracksPumping() });
   async function share() {
     const text = handoverText(facts());
     if (navigator.share) return void navigator.share({ text }).catch((error) => error.name === 'AbortError' || tell('Sharing didn’t open. Please try again.', { trouble: true }));

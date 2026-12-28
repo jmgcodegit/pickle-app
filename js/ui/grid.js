@@ -14,8 +14,10 @@ import { tracksSleep } from './prefs.js';
 import { mayChange } from './may.js';
 import { layoutFeeds } from '../feedlane.js';
 import { spokenWhole, totalOf } from '../sittings.js';
+import { isPumping, pumpedIn } from '../pumping.js';
+import { minutesOf, mlOf } from '../pump.js';
 import {
-  HOUR, MINUTE, SIDES, clock, clockDigits, duration, elapsed, feedingTime, hourMarks, isRunning, isSpan, label, laneOf, lastSide, layoutLane, nappyName, newEntry,
+  HOUR, MINUTE, SIDES, clock, clockDigits, duration, elapsed, feedingTime, hourMarks, isRunning, isSpan, label, laneOf, lastSide, layoutLane, ml, nappyName, newEntry,
 } from '../domain.js';
 
 export const TALL = 80; // Points for an hour.
@@ -105,7 +107,12 @@ function words(entry, now) {
     }
     case 'BOTTLE': { const what = entry.amountMl ? `${entry.amountMl} ml` : 'Bottle'; return [[`${clockDigits(entry.start)} · ${what}`, what], clock(entry.start), what]; }
     case 'NAPPY': return [[entry.stool && `${nappyName(entry)} · ${label(entry.stool).toLowerCase()}`, entry.stool && label(entry.stool), nappyName(entry)].filter(Boolean), clock(entry.start), entry.stool ? label(entry.stool) : nappyName(entry)];
-    default: return [briefNote(entry) || 'Note', null];
+    default: {
+      const pumped = pumpedIn(entry);
+      if (!pumped) return [briefNote(entry) || 'Note', null];
+      const what = (mlOf(pumped) !== null ? ml(mlOf(pumped)) : minutesOf(pumped) !== null ? duration(minutesOf(pumped) * MINUTE) : 'Pumped').replaceAll(' ', '\u00A0');
+      return [[what, what.replace(/\u00A0ml$/, '')], null];
+    }
   }
 }
 
@@ -121,7 +128,7 @@ function block({ entry, top, bottom, column, columns, clippedStart, clippedEnd, 
   const [picture, tint] = pictureOf(entry);
   // Whole lines of a note, or the last would be cut through.
   const lines = entry.kind === 'NOTE' ? String(Math.max(1, Math.floor((tall - 8) / line()))) : '';
-  const name = ['block', `is-${entry.kind === 'BOTTLE' ? 'bottle' : entry.dirty ? 'dirty' : entry.kind === 'NOTE' ? 'note' : tint}`, isRunning(entry) && 'running', clippedStart && 'cut-top', clippedEnd && 'cut-bottom', roomy && 'roomy', isHeld(entry) && 'held'].filter(Boolean).join(' ');
+  const name = ['block', `is-${entry.kind === 'BOTTLE' ? 'bottle' : entry.dirty ? 'dirty' : entry.kind === 'NOTE' ? 'note' : tint}`, isPumping(entry) && 'is-pump', isRunning(entry) && 'running', clippedStart && 'cut-top', clippedEnd && 'cut-bottom', roomy && 'roomy', isHeld(entry) && 'held'].filter(Boolean).join(' ');
   // Left runs down the left edge, right down the right one, true to the hours. A gap is a pause.
   const sides = entry.kind === 'BREAST' ? entry.segments.map((it, i) => {
     const share = (at) => Math.min(Math.max((at - from - top + lowered) / (bottom - top), 0), 1) * 100;

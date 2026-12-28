@@ -16,6 +16,7 @@ import { lookAtNames } from './ui/people.js';
 import { lookAtAdmin } from './ui/admin.js';
 import { keysButton, listenToKeys } from './ui/keys.js';
 import { listenToDragging } from './ui/drag.js';
+import { listenForPumping } from './ui/pump.js';
 import { TALL } from './ui/grid.js';
 
 const query = new URLSearchParams(location.search);
@@ -64,6 +65,7 @@ async function open() {
     if (!app.pretending) remember('pickle-started');
     listenToDragging(dayWindowShown, TALL);
     start({ now, timeline, list, summary, settings }, idle);
+    listenForPumping(() => !busy());
   };
   log.addEventListener('change', () => { refresh(); if (started) lookAtNames(busy); });
   if (!app.pretending) keepReminders(log);

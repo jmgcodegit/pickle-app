@@ -4,19 +4,19 @@
 :root {
   color-scheme: dark;
   --background: #131116; --surface: #1d1a21; --high: #29252f; --outline: #3b3642; --text: #e0d5d3; --muted: #a0949b;
-  --accent: #d8a0a8; --on-accent: #2b181c; --feed: #d9a0a5; --bottle: #dfbc8e; --sleep: #9a9cc8; --wet: #8fb5b5; --dirty: #ac976b; --note: #b5ada8;
+  --accent: #d8a0a8; --on-accent: #2b181c; --feed: #d9a0a5; --bottle: #dfbc8e; --sleep: #9a9cc8; --pump: #c79bcb; --wet: #8fb5b5; --dirty: #ac976b; --note: #b5ada8;
   --danger: #d98880; --feed-fill: #7d535d; --on-feed-fill: #f3e2e1; --elephant: #a9a2b8; --ear: #d8a0a8; --eye: #1d1a21;
   --bar: var(--background); --overdue: #f0a24f;
 }
 :root[data-colours='ember'] {
   --background: #000; --surface: #0e0807; --high: #1a0f0c; --outline: #2e1b16; --text: #b87660; --muted: #96604f;
-  --accent: #a8604c; --on-accent: #120805; --feed: #b0644f; --bottle: #a8714a; --sleep: #955f70; --wet: #8c6a55; --dirty: #8f6a35; --note: #8c6858;
+  --accent: #a8604c; --on-accent: #120805; --feed: #b0644f; --bottle: #a8714a; --sleep: #955f70; --pump: #a0607c; --wet: #8c6a55; --dirty: #8f6a35; --note: #8c6858;
   --danger: #b0523f; --overdue: #d98a3a; --feed-fill: #55291d; --on-feed-fill: #d08a72; --elephant: #744a3d; --ear: #a8604c; --eye: #0e0807;
 }
 :root[data-colours='day'] {
   color-scheme: light;
   --background: #f7f2f1; --surface: #fffcfb; --high: #f0e7e7; --outline: #dcd0d1; --text: #332c33; --muted: #6e636b;
-  --accent: #9c5460; --on-accent: #fff; --feed: #9f505d; --bottle: #8f5a31; --sleep: #5e60a0; --wet: #386e6e; --dirty: #80602e; --note: #6f6560;
+  --accent: #9c5460; --on-accent: #fff; --feed: #9f505d; --bottle: #8f5a31; --sleep: #5e60a0; --pump: #86508c; --wet: #386e6e; --dirty: #80602e; --note: #6f6560;
   --danger: #a8443c; --overdue: #a85a00; --feed-fill: #9c5460; --on-feed-fill: #fff; --elephant: #9f97b1; --ear: #e0aeb5; --eye: #332c33;
   /* The clock and battery above a home-screen app are always white. */
   --bar: #6b4650;
@@ -24,7 +24,7 @@
 
 :root[data-colours='ember'] .legible {
   --background: #131116; --surface: #1d1a21; --high: #29252f; --outline: #3b3642; --text: #e0d5d3; --muted: #a0949b;
-  --accent: #d8a0a8; --on-accent: #2b181c; --feed: #d9a0a5; --bottle: #dfbc8e; --sleep: #9a9cc8; --wet: #8fb5b5; --dirty: #ac976b; --note: #b5ada8;
+  --accent: #d8a0a8; --on-accent: #2b181c; --feed: #d9a0a5; --bottle: #dfbc8e; --sleep: #9a9cc8; --pump: #c79bcb; --wet: #8fb5b5; --dirty: #ac976b; --note: #b5ada8;
   --danger: #d98880; --feed-fill: #7d535d; --on-feed-fill: #f3e2e1; --elephant: #a9a2b8; --ear: #d8a0a8; --eye: #1d1a21;
   color: var(--text);
 }
@@ -55,7 +55,7 @@ a { color: var(--accent); }
 .icon { width: 1.41rem; height: 1.41rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .icon.small { width: 1.06rem; height: 1.06rem; }
 .is-feed { color: var(--feed); } .is-bottle { color: var(--bottle); } .is-sleep { color: var(--sleep); } .is-wet { color: var(--wet); }
-.is-dirty { color: var(--dirty); } .is-note { color: var(--note); } .is-muted, .muted { color: var(--muted); } .is-danger { color: var(--danger); }
+.is-dirty { color: var(--dirty); } .is-pump { color: var(--pump); } .is-note { color: var(--note); } .is-muted, .muted { color: var(--muted); } .is-danger { color: var(--danger); }
 .accent { color: var(--accent); }
 .elephant { flex: none; width: 72px; height: 72px; overflow: visible; }
 .elephant.medium { width: 104px; height: 104px; } .elephant.large { width: 136px; height: 136px; } .elephant.tiny { width: 56px; height: 56px; }

@@ -112,7 +112,12 @@ class Log extends EventTarget {
 
   /** What this phone has asked for in the way of reminders (js/push.js), or null if it never did. */
   get push() {
-    return this.#rows.kept.get('push')?.value ?? null
+    return this.#rows.kept.get(ledger.PUSH)?.value ?? null
+  }
+
+  /** The same for when to pump: another wish, with an id of its own. */
+  get pumpPush() {
+    return this.#rows.kept.get(ledger.PUMP_PUSH)?.value ?? null
   }
 
   /** What was said about who may do what, for js/rights.js. */
@@ -274,6 +279,10 @@ class Log extends EventTarget {
     await this.#write((t) => ledger.savePush(t, change))
   }
 
+  async setPumpPush(change) {
+    await this.#write((t) => ledger.savePush(t, { ...change, pump: true }, ledger.PUMP_PUSH))
+  }
+
   // Sharing.
 
   /** { ok: true, helper } or { ok: false, message }. [helper]: whoever joins with it can change only what they add. Only looks at the text; [join] asks the database. */
@@ -362,8 +371,7 @@ class Log extends EventTarget {
 
   /** In a place this phone has just left, or an Android phone there would go on reminding it of feeds it no longer hears about. As far as that works. */
   #noReminders(there) {
-    const { push } = this
-    if (push?.on) there.say({ push: { ...push, on: false, updatedAt: Math.max(Date.now(), push.updatedAt + 1) } }, AbortSignal.timeout(LAST_LOOK)).catch(() => {})
+    for (const push of [this.push, this.pumpPush]) if (push?.on) there.say({ push: { ...push, on: false, updatedAt: Math.max(Date.now(), push.updatedAt + 1) } }, AbortSignal.timeout(LAST_LOOK)).catch(() => {})
   }
 
   /** Joins with an invite, also from another shared log. What is already on this phone is added to the log. { ok: true } or { ok: false, message }, and nothing has changed. */

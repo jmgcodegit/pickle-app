@@ -1,4 +1,7 @@
 /** What this phone shows. The log itself never changes with it. */
+import { pumpPlanIn } from '../pumping.js';
+import { timerFrom, timerText } from '../pump.js';
+
 const SLEEP = 'pickle-sleep';
 let sleep = null;
 
@@ -27,5 +30,28 @@ export function setExpectOpen(open) {
   try { if (open) localStorage.setItem(EXPECT, '1'); else localStorage.removeItem(EXPECT); } catch { /* Until the app is closed, then. */ }
 }
 
-/** A sleep that is still going is always there to be seen, or nobody could stop it. */
-export const seen = (entries) => (tracksSleep() ? entries : entries.filter((it) => it.kind !== 'SLEEP' || it.end === null));
+// Pumping. Asked for afresh each time, as another window of the app may have changed it. In a made-up log it ends with that.
+
+const PUMPING = 'pickle-pumping';
+const PUMP_TIMER = 'pickle-pump-timer';
+const box = () => (new URLSearchParams(location.search).has('pretend') ? sessionStorage : localStorage);
+/** Until the app is closed, where nothing can be kept. */
+const held = new Map();
+function kept(name) { try { return box().getItem(name); } catch { return held.get(name) ?? null; } }
+function keep(name, value) {
+  held.set(name, value);
+  try { if (value === null) box().removeItem(name); else box().setItem(name, value); } catch { /* It is held. */ }
+}
+
+/** Whether this phone offers pumping: a button, the summary's card, and when the next one is. Off hides none of what was logged. */
+export const tracksPumping = () => kept(PUMPING) === '1';
+export const setTracksPumping = (on) => keep(PUMPING, on ? '1' : '0');
+/** Nobody has said yes or no yet, and it hasn't been offered. */
+export const neverAskedAboutPumping = () => kept(PUMPING) === null;
+
+/** The one that is running on this phone, or null. It goes on with the app closed. @returns {import('../pump.js').PumpTimer|null} */
+export const pumpTimer = () => timerFrom(kept(PUMP_TIMER));
+export const setPumpTimer = (timer) => keep(PUMP_TIMER, timer && timerText(timer));
+
+/** A sleep that is still going is always there to be seen, or nobody could stop it. When to pump next has places of its own. */
+export const seen = (entries) => entries.filter((it) => (tracksSleep() || it.kind !== 'SLEEP' || it.end === null) && !pumpPlanIn(it));

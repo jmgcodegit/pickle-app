@@ -6,12 +6,13 @@
  * nothing is being typed (js/ui/update.js), and then the page starts afresh, so old and new files never meet.
  */
 const FILES = {
-  "css/app.css": "bxcDm0Mw5r4IyEUt",
+  "css/app.css": "+X0pz4gyaD6ahlmt",
   "css/ask.css": "vP6pKb63zuP2edQ0",
   "css/comfort.css": "NAR9TKxXo6y6KBCs",
   "css/feeds.css": "Z+xyq8f2mG+s1SsZ",
   "css/midwife.css": "spJooB8i5fIx2JUl",
   "css/notes.css": "0ZDwCkOfTl6aBhMT",
+  "css/pump.css": "BzRnwTMEENaWrO4V",
   "css/settings.css": "SrDvHpcWkZUOGD9R",
   "css/slot.css": "w/hEh27wlLIf3frB",
   "css/stats.css": "2qJxId5VmM3qqwLh",
@@ -22,38 +23,41 @@ const FILES = {
   "icons/icon-192.png": "DfTEnSMr/IvKARIl",
   "icons/icon-512.png": "fXvftE7zN+B58cVL",
   "icons/icon-maskable-512.png": "0I5JexYoiLIZdg0V",
-  "index.html": "fk713B+Z48yoh8HX",
+  "index.html": "Ci3stmmpLqXwMKZy",
   "js/ago.js": "qMYBe60yHjTqNpDd",
-  "js/app.js": "qdVzL3SIT4O5TsE6",
-  "js/ask.js": "dZTashnuXIueg7Z1",
-  "js/call.js": "ZJwJ8mtMzEObAnAY",
+  "js/app.js": "VLWQPbo4+po7hBLo",
+  "js/ask.js": "HuNqR3rwJLTt47Vv",
+  "js/call.js": "nMOu8mrfvXcRXVp4",
   "js/comfort.js": "N/Paul/D+dJrYf7b",
   "js/counting.js": "MdNDLp4IdrNnw2lx",
-  "js/domain.js": "XSzE4YyQ8TckdkPd",
+  "js/domain.js": "J8E20l04o+izgvG2",
   "js/feedlane.js": "0NQU7yCbHkAJQ1RT",
   "js/format.js": "xEcp+QxaMu7J6izk",
   "js/guide.js": "gDbwHtPDrjFQ0j8p",
-  "js/handover.js": "TZgAZDbfTUqwZ7Vw",
+  "js/handover.js": "yIISxY+s9uJyTHm1",
   "js/latest.js": "4QAozBT1wYTcCgEc",
-  "js/log.js": "ntTk4uazg/rUCiBA",
-  "js/marked.js": "8cJtInE7UdIegYzT",
-  "js/meaning.js": "b1fNAICHs6L2b49C",
+  "js/log.js": "LF0wblVjgT0TCddK",
+  "js/marked.js": "B/RhKs9bMUuXP9Jm",
+  "js/meaning.js": "lf6Ae/8PEkoe9dD7",
   "js/midwife.js": "o13CH7XAn1d+V5Q7",
-  "js/parser/parser.js": "CYei/QzFE8tA99jT",
+  "js/parser/parser.js": "Iav/Ur8yJkdQf0I/",
   "js/people.js": "rYP9xoz9msTYU7QF",
-  "js/push.js": "RCmWFPhOk+m8mdmD",
+  "js/pump.js": "LVoEc8GwnQ+3BSYX",
+  "js/pumpadvice.js": "qLRurffeue4xSqI4",
+  "js/pumping.js": "Z8wqEJaoG3iRtGMm",
+  "js/push.js": "gyw8F8HPuqqaF4nw",
   "js/qr.js": "CDt5sGghIfySnrh2",
   "js/rights.js": "O/HTwWtE8WLm/lix",
   "js/share/bytes.js": "tCkpX8XtwgvGT/yY",
   "js/share/engine.js": "uCMj/VFaq4kGo5tw",
   "js/share/family.js": "eT8yFST/FHbCPi4r",
   "js/share/firebase.js": "QkBsNp8f6AZzAn5O",
-  "js/share/item.js": "NcRnKbqPOLip/y/V",
-  "js/share/ledger.js": "117tmKIBSBjtDJBB",
+  "js/share/item.js": "BtbsNP4H06WawMtb",
+  "js/share/ledger.js": "jOiuo8Cq2vZ7qOoh",
   "js/share/settle.js": "aBGy8U1DYVfj5tqf",
   "js/share/vault.js": "g/n5V7d98rul/UBh",
   "js/sittings.js": "OGHbjO6mF1ZDxMuE",
-  "js/stats.js": "995rFu16HrXeimzx",
+  "js/stats.js": "knIpj2swDKd0r4Td",
   "js/store.js": "71vy4TOAFMB+ynZA",
   "js/targets.js": "DbUMFYcKD1yQgAlr",
   "js/targetwords.js": "PuOumlCvgWl8veqi",
@@ -65,39 +69,43 @@ const FILES = {
   "js/ui/call.js": "SYmyH2OHPU2wMZoy",
   "js/ui/camera.js": "TZ0m1jqyb6YXrqqL",
   "js/ui/charts.js": "m43ky1gpICtcLKQq",
+  "js/ui/clock.js": "df09uF2R+Q/w4sd6",
   "js/ui/comfort.js": "5lslqU+sZ5QDSAI9",
   "js/ui/device.js": "nwBhA5EpwPjP7vQ5",
   "js/ui/dom.js": "zCuvcatr9zSkbh/L",
   "js/ui/drag.js": "2rUngGU3Wyygg5WE",
   "js/ui/early.js": "I5e+MWLaWfnpFrBj",
-  "js/ui/editor.js": "+9qE38+nNAV9fu1z",
+  "js/ui/editor.js": "UfOdenhX95uiMqNs",
   "js/ui/fever.js": "krOzAA2EFmdRie3Q",
   "js/ui/gap.js": "U1to1ArBt3j+x8E9",
-  "js/ui/grid.js": "cP7gXdUgwa7+xfnP",
+  "js/ui/grid.js": "LS6Ron6m+dtNcTzy",
   "js/ui/guide.js": "drMbKSq+K6UlXohn",
-  "js/ui/handover.js": "SLqbl8vDihZ/7Qeh",
+  "js/ui/handover.js": "d/BCouMttEBItvOH",
   "js/ui/install.js": "cfe7zj8zWmGy50Rj",
   "js/ui/join.js": "S8qeBAsAzaT1VuCP",
-  "js/ui/keys.js": "0Wgahzx3ssTjFs17",
-  "js/ui/marked.js": "25jE7ktLSoPh2o3Z",
+  "js/ui/keys.js": "BqY3LxhJqUe931La",
+  "js/ui/marked.js": "4JJBpEhspKd0Oge3",
   "js/ui/marks.js": "O2DKAGPxGhz/Lnf5",
   "js/ui/may.js": "Sid794YUo0g4MPvB",
-  "js/ui/meaning.js": "fROhJDdZ1PQC5AdI",
+  "js/ui/meaning.js": "TEwi3gz4G2+sqw3X",
   "js/ui/midwife.js": "uZlq0GbMxeZnbKVu",
   "js/ui/milk.js": "Q57N/KoLma0KufOq",
-  "js/ui/note.js": "G4xTjYCYAC/6uI04",
+  "js/ui/note.js": "ch5InOyGO/uvDDn5",
   "js/ui/notice.js": "wYSEPY2d2qDWbndA",
-  "js/ui/now.js": "CiXuAr1I3vpn0SIw",
+  "js/ui/now.js": "adU7LdL6c6RtDYYH",
   "js/ui/partof.js": "dX77gkvIQs9D2VG5",
   "js/ui/people.js": "E/CiA4ckh+m7/u/q",
-  "js/ui/pictures.js": "gzfQB9leY+d8ULa0",
-  "js/ui/prefs.js": "hdA2KEj2jiDEvkUJ",
+  "js/ui/pictures.js": "LEtEvGHVPmBSX75B",
+  "js/ui/prefs.js": "JF32/g2H+UTd0Ael",
   "js/ui/pretend.js": "QRfZh24qWDcZmxqt",
+  "js/ui/pump.js": "+mJnFBKmP3cA5dxP",
+  "js/ui/pumpcard.js": "1MQ0PgKP1xQYkfT9",
+  "js/ui/pumpplan.js": "VLrPm35NQTzgAg5I",
   "js/ui/questions.js": "ZoMT/8xVEtqxk4yU",
   "js/ui/quick.js": "DvXZNdgGD9yqz1hI",
-  "js/ui/remind.js": "BwcKfosqYgIsdqCh",
-  "js/ui/ribbon.js": "tFpaiJQaWlGWB68F",
-  "js/ui/say.js": "OTfeiPYyNObdUiAU",
+  "js/ui/remind.js": "Kmy5Qlo+8yT8kDdB",
+  "js/ui/ribbon.js": "WMwrwO0ZNF8E1rcE",
+  "js/ui/say.js": "oJiLWC0Lc6KdbNlt",
   "js/ui/settings.js": "UVzxdOgoABQVwed3",
   "js/ui/settings/about.js": "vUgqBSRowNReVvc5",
   "js/ui/settings/baby.js": "lKDbjai6dWbZR91a",
@@ -109,21 +117,21 @@ const FILES = {
   "js/ui/settings/reminders.js": "bpuPtrYezVdndm5k",
   "js/ui/settings/saving.js": "zuDaxGEPaQWK1gI6",
   "js/ui/settings/sharing.js": "/hKfpNsJMKvlo4kM",
-  "js/ui/settings/tracking.js": "uBnA+hl/8aNag3UP",
+  "js/ui/settings/tracking.js": "MqolQNn1kLk9SFAq",
   "js/ui/sharing.js": "CszPCqIo8PysLcyr",
   "js/ui/shell.js": "TYAid1y/htiuPzvg",
   "js/ui/size.js": "1h8eBnk4qpbrZYoT",
   "js/ui/slot.js": "FlffUpTslraRc+u3",
   "js/ui/sources.js": "1WyPtNC9ik93ynlz",
-  "js/ui/summary.js": "YG2vOtiyqhrVDTG7",
-  "js/ui/timeline.js": "9UND8wCadHib68Im",
+  "js/ui/summary.js": "6BqqwASl4ARQwBFZ",
+  "js/ui/timeline.js": "MH0BGGJILBvw+VQC",
   "js/ui/typical.js": "vAkW0PsUVWOXGuBd",
   "js/ui/update.js": "dwdIrgJg8WE6aSM+",
   "js/ui/weight.js": "DBCB2CswJpv7v79b",
   "js/vendor/jsqr.js": "vEDIoVGWI2sjFNsI",
-  "js/version.js": "kJtKyjehG1iTxEPJ",
+  "js/version.js": "M8roOrrmVJsdn+/d",
   "js/weights.js": "C5/hsfXA8qZ5NOoj",
-  "js/words.js": "pmDeeZ/pCNOgrppl",
+  "js/words.js": "IZIXKVtEGbGQcQXZ",
   "licences/licence_atkinson.txt": "rKakKFgJZdIpfRtx",
   "licences/licence_jsqr.txt": "xllut76FgcGL5zbI",
   "licences/licence_lucide.txt": "tJUEe9k6mwaRNREH",
@@ -197,15 +205,16 @@ async function remind(event) {
   const { title, body, tag: kind } = said(event);
   const words = (value, usual) => (typeof value === 'string' && value ? value : usual);
   const tag = words(kind, 'feed');
-  const text = words(body, 'Open Pickle to see when the last one was.');
+  const usual = tag === 'pump' ? ['Time to pump, if it suits', 'Tap to log it.'] : ['Time for a feed?', 'Open Pickle to see when the last one was.'];
+  const text = words(body, usual[1]);
   const there = () => self.registration.getNotifications({ tag }).catch(() => []);
   const old = await there();
   // Two Android phones say the same thing: once is loud enough.
   const again = old.some((it) => it.body === text);
-  await self.registration.showNotification(words(title, 'Time for a feed?'), {
+  await self.registration.showNotification(words(title, usual[0]), {
     body: text, tag, lang: 'en-GB', icon: 'icons/icon-192.png', silent: again, renotify: !again,
     // Needed when iOS shows it by itself. Otherwise the tap comes to us, and an app that is already open isn't started afresh.
-    ...(event.notification ? { navigate: new URL('#feed', self.registration.scope).href } : {}),
+    ...(event.notification ? { navigate: new URL(tag === 'pump' ? '#pump' : '#feed', self.registration.scope).href } : {}),
   });
   // The tag should make the new one take the old one's place. iOS doesn't do that yet (webkit.org/b/258922), so there the old one is taken away.
   if (event.notification || (await there()).length > old.length) for (const it of old) it.close();
@@ -217,9 +226,12 @@ const tellPages = async (what) => { for (const page of await pages()) page.postM
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const isPump = event.notification.tag === 'pump';
   event.waitUntil((async () => {
     const [page] = await pages();
-    await (page ? page.focus() : self.clients.openWindow(self.registration.scope));
+    // Whoever is reminded to pump is there to log it: js/ui/pump.js opens the sheet.
+    if (page && isPump) page.postMessage('open: pump');
+    await (page ? page.focus() : self.clients.openWindow(isPump ? new URL('#pump', self.registration.scope).href : self.registration.scope));
   })());
 });
 

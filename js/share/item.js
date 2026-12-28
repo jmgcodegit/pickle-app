@@ -1,5 +1,5 @@
 // One thing that travels: an entry, a deletion or a person, as { entry }, { gone: { id, at } } or { person: { id, name, updatedAt } }.
-// Since 1.2.6 also { push }: where and when a phone with this app wants to be reminded (js/push.js), and since 1.2.8
+// Since 1.2.6 also { push }: where and when a phone with this app wants to be reminded (js/push.js), since 1.2.13 another one with `pump` if it is about that too, and since 1.2.8
 // { role: { person, can: 'own'|'everything', by, updatedAt } }: what someone may do (js/rights.js), and since 1.2.11 { claim }, which travels as "admin":
 // who is the admin, and { phone: { person, knows, updatedAt } }: what the app on someone's phone keeps to. Older versions skip all four.
 // A deletion takes the place of the entry it deletes. Read and written to the letter as the Android app does.
@@ -123,6 +123,8 @@ function readPush(o) {
     fromStart: flag(o, 'fromStart'),
     person: text(o, 'person', 100),
     test: wholeOrNull(o, 'test'),
+    // About when to pump, not about feeds. Then `minutes` is 0: versions from before pumping don't know this one, and would remind of a feed.
+    pump: flag(o, 'pump') || null,
   }
 }
 
@@ -174,10 +176,10 @@ export const plainEntry = (e) => ({
 
 export const plainPerson = (p) => ({ id: p.id, name: p.name, updatedAt: p.updatedAt })
 
-/** [test] is only there once one has been asked for. */
+/** [test] is only there once one has been asked for, and [pump] only if that is what it is about. */
 const plainPush = (p) => ({
   id: p.id, updatedAt: p.updatedAt, on: p.on, endpoint: p.endpoint, p256dh: p.p256dh, auth: p.auth, vapidPublic: p.vapidPublic, vapidPrivate: p.vapidPrivate,
-  minutes: p.minutes, fromStart: p.fromStart, person: given(p.person), test: given(p.test),
+  minutes: p.minutes, fromStart: p.fromStart, person: given(p.person), test: given(p.test), pump: p.pump || undefined,
 })
 
 const plainRole = (r) => ({ person: r.person, can: r.can, by: r.by, updatedAt: r.updatedAt })

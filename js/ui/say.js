@@ -2,9 +2,13 @@
 import { h } from './dom.js';
 import { icon } from './pictures.js';
 import { badge, choices, pill } from './bits.js';
-import { app, carryOut, openSheet, perform, undoLast } from './shell.js';
+import { app, carryOut, openSheet, perform, refresh, undoLast } from './shell.js';
 import { MINUTE, SIDES, agoText, answerSide, capital, clock, facts, headline, label, likelyLengths, spoken, whenText } from '../domain.js';
 import * as words from '../words.js';
+import { nameOfNote, noteText, spokenEntry } from './marked.js';
+import { pumpTimer, setPumpTimer } from './prefs.js';
+import { startPump } from './pump.js';
+import { isPumping } from '../pumping.js';
 
 export function openSay() {
   let text = '';
@@ -17,12 +21,19 @@ export function openSay() {
     const { entries, baby, me } = app.log;
     const minute = Math.floor(now / MINUTE);
     if (known?.text !== text || known.minute !== minute || known.entries !== entries) {
-      known = { text, minute, entries, now, result: text.trim() ? words.understand(text, now, { babyName: baby.name, entries, me: me?.id ?? null }) : null };
+      known = { text, minute, entries, now, result: text.trim() ? words.understand(text, now, { babyName: baby.name, entries, me: me?.id ?? null, timer: pumpTimer() }) : null };
     }
     return known;
   }
 
-  const save = () => { const { result } = understood(); if (!ready(result)) return; sheet.close(); carryOut(withSide(result.change, side)); };
+  const save = async () => {
+    const { result } = understood();
+    if (result?.kind === 'pumping') return void begin();
+    if (!ready(result)) return;
+    sheet.close();
+    if ((await carryOut(withSide(result.change, side))) && result.endsTimer) { setPumpTimer(null); refresh(); }
+  };
+  const begin = () => { const { pumping } = understood().result; sheet.close(); startPump(pumping.with, pumping.at); };
   const keepNote = () => { const { result } = understood(); sheet.close(); if (result?.change) carryOut(result.change); else perform({ type: 'logNote', text }); };
   const addDraft = () => { const { draft } = understood().result.change; sheet.close(); app.edit(draft, true); };
   const ready = (result) => result?.kind === 'change' && (result.entries.length > 0 || result.change.remove.length > 0);
@@ -38,6 +49,7 @@ export function openSay() {
       h('div', { class: 'foot' }, h('div', { class: 'row' },
         pill('Cancel', () => sheet.close()),
         result?.kind === 'undo' ? pill('Undo it', () => { sheet.close(); undoLast(); }, { main: true, wide: true })
+          : result?.kind === 'pumping' ? pill('Start timer', begin, { icon: 'play', main: true, wide: true })
           : result?.kind === 'problem' ? pill('Keep it as a note', keepNote, { wide: true })
             : result?.change?.draft && !ready(result) ? pill('Add it', addDraft, { main: true, wide: true })
               : result?.kind !== 'answer' && pill('Save', save, { main: ready(result), disabled: !ready(result), wide: true }))),
@@ -51,6 +63,11 @@ export function openSay() {
     if (result.kind === 'problem') return h('p', null, result.problem);
     if (result.kind === 'answer') return h('p', { class: 'strong' }, result.message);
     if (result.kind === 'undo') return h('p', null, result.message ?? 'Take back the last thing?');
+    if (result.kind === 'pumping') {
+      const { with: on, at } = result.pumping;
+      const running = pumpTimer();
+      return h('p', { class: 'strong' }, running ? `Pumping already, since ${clock(running[0].from)}` : `Pumping${on ? `, ${on === 'BOTH' ? 'both sides' : `on the ${on.toLowerCase()}`}` : ''}, since ${at === null || now - at < MINUTE ? 'now' : clock(at)}`);
+    }
     if (result.kind === 'length') {
       const { start } = result.length;
       return h('div', { class: 'stack' }, h('p', { class: 'strong' }, result.message ?? `How long was the feed at ${clock(start)}?`),
@@ -78,5 +95,5 @@ function withSide(change, side) {
 }
 
 const understoodRow = (entry, now, guessed) => h('div', { class: 'entry got', key: entry.id }, badge(entry),
-  h('div', { class: 'what', 'aria-label': spoken(entry, now) }, h('b', null, headline(entry)), h('span', { class: 'strong line' }, whenText(entry, now)),
-    h('span', { class: 'muted small line' }, [...facts(entry, now, guessed), agoText(entry, now)].filter(Boolean).join(' · '))));
+  h('div', { class: 'what', 'aria-label': isPumping(entry) ? spokenEntry(entry, now) : spoken(entry, now) }, h('b', null, isPumping(entry) ? nameOfNote(entry) : headline(entry)), h('span', { class: 'strong line' }, whenText(entry, now)),
+    h('span', { class: 'muted small line' }, [...(isPumping(entry) ? [noteText(entry)] : facts(entry, now, guessed)), agoText(entry, now)].filter(Boolean).join(' · '))));

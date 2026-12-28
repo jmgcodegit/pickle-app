@@ -1,6 +1,8 @@
 // Reminders on this phone. There is no server: the Android phone sends each one itself, straight to Apple, when a feed is due. For that it
 // needs to know where to (the browser's push subscription) and the key pair that Apple expects it to sign with. This phone makes both, and
 // sends them through the shared room, locked like everything else there. docs/SHARING.md has the Android side of it.
+// There can be two wishes, each by itself: about feeds, and about when to pump, which goes by the plan in the log. The browser has only one address
+// for both, signed for with only one pair of keys.
 import { fromBase64, join, toBase64 } from './share/bytes.js'
 
 /** The service worker may still be on its way when the app has only just been added. */
@@ -50,20 +52,28 @@ async function address(vapidPublic) {
   return { endpoint: found.endpoint, p256dh: secret('p256dh'), auth: secret('auth') }
 }
 
+/** [pump] here and below: of when to pump, not of feeds. */
+const wish = (log, pump) => (pump ? log.pumpPush : log.push)
+const setWish = (log, pump, change) => (pump ? log.setPumpPush(change) : log.setPush(change))
+/** The pair that the other wish has, or a new one. */
+const keysFor = async (other) => (other ? { vapidPublic: other.vapidPublic, vapidPrivate: other.vapidPrivate } : newKeys())
+
 /** Call it straight from the tap: iOS only asks for permission then. Resolves to the answer: 'granted', 'denied' or 'default' (not answered). */
-export async function turnOn(log, minutes) {
+export async function turnOn(log, minutes, pump = false) {
   const answer = await Notification.requestPermission()
   if (answer !== 'granted') return answer
   return alone(async () => {
-    const mine = log.push ?? { id: crypto.randomUUID(), minutes, fromStart: true, ...(await newKeys()) }
-    await log.setPush({ ...mine, ...(await address(mine.vapidPublic)), on: true, person: log.me.id })
+    const mine = wish(log, pump) ?? { id: crypto.randomUUID(), minutes: pump ? 0 : minutes, fromStart: true, ...(await keysFor(wish(log, !pump))) }
+    await setWish(log, pump, { ...mine, ...(await address(mine.vapidPublic)), on: true, person: log.me.id })
     return answer
   })
 }
 
-export const turnOff = (log) =>
+export const turnOff = (log, pump = false) =>
   alone(async () => {
-    if (log.push?.on) await log.setPush({ on: false })
+    if (wish(log, pump)?.on) await setWish(log, pump, { on: false })
+    // The other one still needs the address.
+    if (wish(log, !pump)?.on) return
     const registration = await navigator.serviceWorker?.getRegistration()
     await (await registration?.pushManager?.getSubscription())?.unsubscribe().catch(() => {})
   })
@@ -71,7 +81,7 @@ export const turnOff = (log) =>
 export const setMinutes = (log, minutes) => alone(() => log.setPush({ minutes }))
 
 /** Asks the Android phone for a reminder now. */
-export const tryNow = (log) => alone(async () => log.setPush({ ...(await address(log.push.vapidPublic)), test: Date.now() }))
+export const tryNow = (log, pump = false) => alone(async () => setWish(log, pump, { ...(await address(wish(log, pump).vapidPublic)), test: Date.now() }))
 
 /**
  * Sends the address again if it has changed, which iOS never says. Only once this phone has everything from the room, or it would overrule
@@ -79,17 +89,20 @@ export const tryNow = (log) => alone(async () => log.setPush({ ...(await address
  */
 export const renew = (log) =>
   alone(async () => {
-    if (!log.push?.on || log.sharing.state !== 'live' || Notification.permission !== 'granted') return
-    const now = { ...(await address(log.push.vapidPublic)), person: log.me.id }
-    const { push } = log
-    if (!push?.on || log.sharing.state !== 'live') return
-    if (Object.keys(now).some((name) => now[name] !== push[name]) || Date.now() - push.updatedAt > DAILY) await log.setPush(now)
+    for (const pump of [false, true]) {
+      if (!wish(log, pump)?.on || log.sharing.state !== 'live' || Notification.permission !== 'granted') continue
+      const now = { ...(await address(wish(log, pump).vapidPublic)), person: log.me.id }
+      const push = wish(log, pump)
+      if (!push?.on || log.sharing.state !== 'live') continue
+      if (Object.keys(now).some((name) => now[name] !== push[name]) || Date.now() - push.updatedAt > DAILY) await setWish(log, pump, now)
+    }
   })
 
 /** Leaves the shared log, and first tells the Android phone that there's nobody to remind here. If that doesn't get through, Apple tells it. */
 export async function stopSharing(log) {
-  if (log.push?.on) {
+  if (log.push?.on || log.pumpPush?.on) {
     await turnOff(log)
+    await turnOff(log, true)
     const until = Date.now() + LAST_WORD
     while (log.sharing.state === 'live' && log.sharing.waiting && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 50))
   }

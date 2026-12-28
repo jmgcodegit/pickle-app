@@ -15,6 +15,7 @@ import { openAdd, openEditor } from './editor.js';
 import { addDays, age, clock, dateOf, dayAside, dayName, dayWindow, detail, isSpan, shortDay, timeOf, feedsAround, momentOf, title, touching } from '../domain.js';
 import { SITTINGS_LOOK_BACK, spokenWhole, timesOf, totalOf } from '../sittings.js';
 import { noteWords } from '../counting.js';
+import { isPumping } from '../pumping.js';
 
 /** The day being looked at, or null for today, also after midnight. */
 let day = null;
@@ -111,7 +112,8 @@ function heading(whole, now, viewed) {
 
 function row(entry, now, viewed, who) {
   const mark = who.of(entry);
-  const note = entry.kind === 'NOTE' ? restOf(entry) : noteText(entry);
+  const pumped = isPumping(entry);
+  const note = entry.kind === 'NOTE' && !pumped ? restOf(entry) : noteText(entry);
   const name = nameOfNote(entry);
   const began = dayAside(entry.start, viewed, now);
   const until = entry.end && dayAside(entry.end, viewed, now);
@@ -119,7 +121,7 @@ function row(entry, now, viewed, who) {
   return h('button', { class: 'entry', key: entry.id, 'aria-label': `${spokenEntry(entry, now, mark?.name)}. ${mayChange(entry) ? 'Edit' : 'Open'}`, onclick: () => openEditor(app.log.entries.find((it) => it.id === entry.id) ?? entry) },
     h('span', { class: 'when' }, h('b', null, clock(entry.start)), isSpan(entry) && h('span', { class: 'muted small' }, entry.end ? clock(entry.end) : 'now')),
     badge(entry),
-    h('span', { class: 'what' }, entry.kind === 'NOTE' ? [name !== 'Note' && h('b', null, name), h('span', { class: 'written' }, note || 'Note')] : [h('b', null, title(entry)), under && h('span', { class: 'muted small line' }, under), note && h('span', { class: 'small line' }, note)],
+    h('span', { class: 'what' }, entry.kind === 'NOTE' ? [name !== 'Note' && h('b', null, name), (note || !pumped) && h('span', { class: 'written' }, note || 'Note')] : [h('b', null, title(entry)), under && h('span', { class: 'muted small line' }, under), note && h('span', { class: 'small line' }, note)],
       entry.transcript?.trim() && entry.transcript !== noteWords(entry) && h('span', { class: 'muted tiny line' }, `Heard “${entry.transcript}”`)),
     markBadge(mark, false));
 }
