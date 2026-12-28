@@ -2,8 +2,13 @@
 import { h } from '../dom.js';
 import { icon } from '../pictures.js';
 import { refresh } from '../shell.js';
+import { room } from '../size.js';
+import { onThis } from '../device.js';
 
 let open = null;
+/** With room beside the list, one is always open: the first, until another is chosen. */
+const isBeside = () => ['two', 'three'].includes(room());
+const isOpen = (name) => (open ?? (isBeside() ? 'baby' : null)) === name;
 
 /** Called on the way to the settings: [name] is the row to open, for a link that means one setting. */
 export function openAt(name) {
@@ -19,7 +24,7 @@ function show() {
 }
 
 function turn(name) {
-  open = open === name ? null : name;
+  open = open === name && !isBeside() ? null : name;
   refresh();
   show();
 }
@@ -28,12 +33,12 @@ function turn(name) {
 export const line = (text, wrong = false) => ({ text, wrong });
 
 /** [inside] is only asked while the row is open. */
-export const category = (name, title, picture, { text, wrong }, inside) => h('section', { class: `category${open === name ? ' open' : ''}`, key: name },
-  h('h2', null, h('button', { 'aria-expanded': String(open === name), onclick: () => turn(name) }, icon(picture),
+export const category = (name, title, picture, { text, wrong }, inside) => h('section', { class: `category${isOpen(name) ? ' open' : ''}`, key: name },
+  h('h2', null, h('button', { 'aria-expanded': String(isOpen(name)), onclick: () => turn(name) }, icon(picture),
     h('span', null, h('b', { class: 'line' }, title), h('span', { class: `now-set${wrong ? ' wrong' : ''}` }, wrong && icon('circle-alert', null, 'small'), h('span', null, text))), icon('chevron-right'))),
-  open === name && h('div', null, inside()));
+  isOpen(name) && h('div', null, inside()));
 
-export const quiet = (...words) => h('p', { class: 'muted small' }, words);
+export const quiet = (...words) => h('p', { class: 'muted small' }, words.map(onThis));
 
 export const field = (words, props) => h('label', { class: 'labelled', key: words }, h('span', null, words),
   h('input', { class: 'field', enterkeyhint: 'done', onkeydown: (e) => e.key === 'Enter' && e.target.blur(), ...props }));

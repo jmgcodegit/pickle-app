@@ -2,7 +2,8 @@
 import { h } from './dom.js';
 import { elephant, icon } from './pictures.js';
 import { badge, bigDuration, foldRow, pictureOf, pill } from './bits.js';
-import { app, go, refresh, tell } from './shell.js';
+import { app, go, isShown, refresh, tell } from './shell.js';
+import { room } from './size.js';
 import { ribbon } from './ribbon.js';
 import { guideRows, openGuide } from './guide.js';
 import { typicalRow } from './typical.js';
@@ -30,7 +31,7 @@ let span = 'LAST_DAY';
 /** The day whose numbers stand beside the bars, by its date, so that it stays the same one when the period changes. Null is the last. */
 let picked = null;
 
-export const summary = { class: 'padded', view, entered: () => { picked = null; } };
+export const summary = { class: 'padded', name: 'Summary', view, entered: () => { picked = null; } };
 
 let kept = null;
 
@@ -66,28 +67,35 @@ function view() {
   const { daily } = numbers;
   const today = dateOf(now);
   const ahead = aheadOf(entries, now);
-  return [
-    h('h1', { class: 'large-title' }, babyAndAge(baby, today)),
-    latestCard(all.latest, now),
-    h('div', { class: 'stack', key: 'period' }, periods(), h('p', { class: 'muted small' }, spanText(span, now, baby, averages.since))),
+  const heading = h('h1', { class: 'large-title' }, babyAndAge(baby, today));
+  const latest = latestCard(all.latest, now);
+  const period = h('div', { class: 'stack', key: 'period' }, periods(), h('p', { class: 'muted small' }, spanText(span, now, baby, averages.since)));
+  const counts = [
     ahead.length > 0 && h('div', { class: 'card', key: 'ahead' }, h('p', null, 'Not counted yet, because the time is still to come. A phone’s clock may have been wrong.'),
       ahead.map((it) => h('button', { class: 'entry', onclick: () => openEditor(it) }, badge(it), h('span', { class: 'what' }, h('b', null, title(it)), dayAndTime(it.start))))),
     all.isEmpty ? h('div', { class: 'empty', key: 'empty' }, elephant('asleep', 'tiny'), h('p', null, 'Nothing logged in this time.')) : [
       h('div', { class: 'card', key: 'sums' },
         h('div', { class: 'numbers three' }, number(sums.feeds, 'baby', 'feed', sums.feeds === 1 ? 'Feed' : 'Feeds', daily.feed), number(sums.wet, 'droplet', 'wet', 'Wet', daily.wet), number(sums.dirty, 'dirty', 'dirty', 'Dirty', daily.dirty),
           sleep && h('div', { class: 'whole' }, number(bigDuration(duration(sums.sleepMillis)), 'moon', 'sleep', 'Sleep'))),
-        !isLong(span) && ribbon(seen(entries), moments.from, span === 'TODAY' ? dayWindow(today).to : moments.to, now, () => go('timeline'))),
+        !isLong(span) && !isShown('timeline') && ribbon(seen(entries), moments.from, span === 'TODAY' ? dayWindow(today).to : moments.to, now, () => go('timeline'))),
       all.drunk && milkCard(all.drunk, dayOfLife(baby, today)),
       averageCard(numbers),
-      charts(all),
-      notes(sums),
     ],
+  ];
+  const bars = !all.isEmpty && charts(all);
+  const rest = [
+    !all.isEmpty && notes(sums),
     all.weightWords && weightCard(all.weights, all.weightWords),
     h('div', { class: 'stack', key: 'visit' }, pill('For the midwife', openMidwife, { icon: 'stethoscope', main: true }), askedRow(all.asking)),
     !all.isEmpty && h('div', { class: 'row sending', key: 'send' }, navigator.share && pill('Share as text', share), pill('Copy', copy), pill('Ask an AI', openAsk)),
     usual(now, today, all),
     week(all),
-  ].flat();
+  ];
+  // Beside the timeline it is as narrow as on a phone.
+  const columns = isShown('timeline') ? null : { two: ['counts', 'rest', 'bars'], three: ['counts', 'bars', 'rest'] }[room()];
+  if (!columns) return [heading, latest, period, counts, bars, rest].flat(2);
+  const inside = { counts: [latest, counts], bars, rest };
+  return [heading, period, h('div', { class: 'deck', key: 'deck' }, columns.map((it) => inside[it] && h('div', { class: `pile of-${it}`, key: it }, inside[it])))];
 }
 
 const LATEST = { feed: ['baby', 'feed'], wet: ['droplet', 'wet'], dirty: ['dirty', 'dirty'] };

@@ -1,6 +1,8 @@
 /** Small charts with a bar for each day. A finger anywhere on one picks the nearest day; VoiceOver reads each bar, and the arrow keys go from one to the next. */
 import { h } from './dom.js';
 import { icon } from './pictures.js';
+import { widthInside } from './shell.js';
+import { room } from './size.js';
 
 /** A clock, for the time between feeds; the rest are in pictures.js. */
 export const sign = (name, tint, size) => (name !== 'clock' ? icon(name, tint, size)
@@ -21,7 +23,7 @@ const pen = document.createElement('canvas').getContext('2d');
 function numbered(numbers, picked, highest, edge) {
   const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
   pen.font = `600 ${root * .706}px Atkinson, system-ui, sans-serif`;
-  const slot = (Math.min(document.getElementById('page')?.clientWidth ?? 428, 40 * root) - 80) / numbers.length;
+  const slot = (room() ? widthInside('.plot', 340) : Math.min(document.getElementById('page')?.clientWidth ?? 428, 40 * root) - 80) / numbers.length;
   const boxes = numbers.map((it, i) => {
     const width = pen.measureText((it ?? '').replace(/\d/g, '0')).width + 2;
     const left = edge(i).includes('first') ? i * slot : edge(i).includes('last') ? (i + 1) * slot - width : (i + .5) * slot - width / 2;

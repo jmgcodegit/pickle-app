@@ -4,7 +4,8 @@ import { h } from './dom.js';
 import { icon } from './pictures.js';
 import { foldRow, pictureOfMilk, pill } from './bits.js';
 import { openGuide } from './guide.js';
-import { refresh } from './shell.js';
+import { refresh, widthInside } from './shell.js';
+import { room } from './size.js';
 import { sourcesRow } from './sources.js';
 import { openWeight, weigh } from './weight.js';
 import { label, ml } from '../domain.js';
@@ -44,10 +45,10 @@ const bare = (amount) => ml(amount).replace(/ ml$/, '');
 
 const pen = document.createElement('canvas').getContext('2d');
 /** How wide something in a card is, and how wide a word of so many rem would be there. */
-export function measure() {
+export function measure(selector = '.band-bar') {
   const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
   return {
-    width: Math.min(document.getElementById('page')?.clientWidth ?? 428, 40 * root + 32) - 72,
+    width: room() ? widthInside(selector, 340) : Math.min(document.getElementById('page')?.clientWidth ?? 428, 40 * root + 32) - 72,
     of: (text, size, weight = 400) => { pen.font = `${weight} ${root * size}px Atkinson, system-ui, sans-serif`; return pen.measureText(text.replace(/\d/g, '0')).width; },
   };
 }

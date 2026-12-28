@@ -160,6 +160,7 @@ export function openEditor(original, isNew = false) {
   }
 
   const sheet = openSheet(isNew ? `Add a ${label(original.kind).toLowerCase()}` : !mayChange(original) ? label(original.kind) : `Edit ${label(original.kind).toLowerCase()}`, view, {
+    saves: true,
     onAway: () => { if (leaving || !isNew && !mayChange(original) || !(isNew ? isReady(draft) && draft !== original : isChanged(original, draft) || draft.kind !== original.kind)) return true; leaving = true; return false; },
   });
 }

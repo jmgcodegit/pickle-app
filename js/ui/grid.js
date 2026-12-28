@@ -2,7 +2,9 @@
 import { h } from './dom.js';
 import { icon } from './pictures.js';
 import { pictureOf } from './bits.js';
-import { app } from './shell.js';
+import { app, pane } from './shell.js';
+import { room } from './size.js';
+import { isHeld } from './drag.js';
 import { markBadge } from './marks.js';
 import { spokenEntry } from './marked.js';
 import { briefNote } from './meaning.js';
@@ -16,7 +18,7 @@ import {
   HOUR, MINUTE, SIDES, clock, clockDigits, duration, elapsed, feedingTime, hourMarks, isRunning, isSpan, label, laneOf, lastSide, layoutLane, nappyName, newEntry,
 } from '../domain.js';
 
-const TALL = 80; // Points for an hour.
+export const TALL = 80; // Points for an hour.
 const LEAST = 28; // For a block, or it couldn't be read, or hit.
 const FIVE = 5 * MINUTE;
 const LANES = [['SLEEP', 'Sleep', 'moon', 'sleep', 'SLEEP'], ['FEED', 'Feeds', 'baby', 'feed', 'BREAST'], ['NAPPY', 'Nappies', 'droplet', 'wet', 'NAPPY'], ['NOTE', 'Notes', 'notebook-pen', 'note', 'NOTE']];
@@ -38,7 +40,8 @@ export function grid(rows, feeds, window, now, who) {
   const hours = hourMarks(from, to);
   return put(h('div', { class: `lanes grid${wide()}`, key: `grid ${from}` },
     h('div', { class: 'gutter', 'aria-hidden': 'true' }, hours.map((at) => (here === null || Math.abs(down(at - from) - here) > 16) && put(h('span', { key: at }, hourName(at)), { top: px(down(at - from)) })),
-      here !== null && put(h('b', { key: 'now' }, clockDigits(now)), { top: px(here) })),
+      here !== null && put(h('b', { key: 'now' }, clockDigits(now)), { top: px(here) }),
+      rows.filter(isHeld).flatMap((it) => [it.start, ...(it.end && down(it.end - it.start) > 22 ? [it.end] : [])]).map((at) => put(h('b', { class: 'held-at', key: `held ${at}` }, clockDigits(at)), { top: px(down(at - from)) }))),
     lanes().map(([lane, name, , , kind]) => h('div', { class: 'lane', key: lane, role: 'group', 'aria-label': name, onclick: (event) => add(event, kind, window) },
       lane === 'FEED' ? feedLane(feeds, window, now, who) : layoutLane(rows.filter((it) => laneOf(it.kind) === lane), window, now, (LEAST / TALL) * HOUR).map((it) => block(it, from, now, who)))),
     h('div', { class: 'rules', 'aria-hidden': 'true' }, hours.map((at) => put(h('i', { key: at }), { top: px(down(at - from)) })), here !== null && put(h('i', { class: 'present', key: 'now' }), { top: px(here) }))),
@@ -73,7 +76,8 @@ function add(event, kind, { from, to }) {
 /** The lanes' shares are those in css/app.css. */
 function laneWidth(lane) {
   const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
-  const all = Math.min(document.getElementById('page')?.clientWidth ?? 428, 40 * root) - 32 + 20 - 2.9 * root;
+  const width = pane('timeline')?.clientWidth ?? 428;
+  const all = (room() ? Math.min(width - 40, 40 * root) : Math.min(width, 40 * root) - 32) + 20 - 2.9 * root;
   const shares = lanes().length < LANES.length ? { FEED: 1.5, NAPPY: 1.45, NOTE: 1.35 } : { SLEEP: 1, FEED: 1.52, NAPPY: 1.46, NOTE: 1.18 };
   return (all * shares[lane]) / Object.values(shares).reduce((sum, it) => sum + it, 0);
 }
@@ -96,7 +100,8 @@ function words(entry, now) {
     case 'BREAST': {
       const sides = SIDES.filter((side) => feedingTime(entry, now, side) >= MINUTE / 2).map((side) => `${label(side)[0]} ${minutes(feedingTime(entry, now, side))}`).join(' · ');
       const what = sides || label(lastSide(entry) ?? 'LEFT');
-      return [[`${clockDigits(entry.start)} · ${what}`, what], clock(entry.start), what];
+      // Three columns beside each other can leave less than on a phone.
+      return [[`${clockDigits(entry.start)} · ${what}`, what, room() && duration(feedingTime(entry, now))].filter(Boolean), clock(entry.start), what];
     }
     case 'BOTTLE': { const what = entry.amountMl ? `${entry.amountMl} ml` : 'Bottle'; return [[`${clockDigits(entry.start)} · ${what}`, what], clock(entry.start), what]; }
     case 'NAPPY': return [[entry.stool && `${nappyName(entry)} · ${label(entry.stool).toLowerCase()}`, entry.stool && label(entry.stool), nappyName(entry)].filter(Boolean), clock(entry.start), entry.stool ? label(entry.stool) : nappyName(entry)];
@@ -116,14 +121,14 @@ function block({ entry, top, bottom, column, columns, clippedStart, clippedEnd, 
   const [picture, tint] = pictureOf(entry);
   // Whole lines of a note, or the last would be cut through.
   const lines = entry.kind === 'NOTE' ? String(Math.max(1, Math.floor((tall - 8) / line()))) : '';
-  const name = ['block', `is-${entry.kind === 'BOTTLE' ? 'bottle' : entry.dirty ? 'dirty' : entry.kind === 'NOTE' ? 'note' : tint}`, isRunning(entry) && 'running', clippedStart && 'cut-top', clippedEnd && 'cut-bottom', roomy && 'roomy'].filter(Boolean).join(' ');
+  const name = ['block', `is-${entry.kind === 'BOTTLE' ? 'bottle' : entry.dirty ? 'dirty' : entry.kind === 'NOTE' ? 'note' : tint}`, isRunning(entry) && 'running', clippedStart && 'cut-top', clippedEnd && 'cut-bottom', roomy && 'roomy', isHeld(entry) && 'held'].filter(Boolean).join(' ');
   // Left runs down the left edge, right down the right one, true to the hours. A gap is a pause.
   const sides = entry.kind === 'BREAST' ? entry.segments.map((it, i) => {
     const share = (at) => Math.min(Math.max((at - from - top + lowered) / (bottom - top), 0), 1) * 100;
     const starts = Math.min(share(it.start), 82);
     return (it.end ?? now) > from + top - lowered && put(h('i', { class: `side ${it.side === 'LEFT' ? 'left' : 'right'}`, key: i }), { top: `${starts}%`, height: `${Math.max(share(it.end ?? now) - starts, 14)}%` });
   }) : [];
-  return put(h('button', { class: name, key: entry.id, 'aria-label': `${spokenEntry(entry, now, mark?.name)}. ${mayChange(entry) ? 'Edit' : 'Open'}`, onclick: () => openEntry(entry) },
+  return put(h('button', { class: name, key: entry.id, 'data-id': entry.id, 'aria-label': `${spokenEntry(entry, now, mark?.name)}. ${mayChange(entry) ? 'Edit' : 'Open'}`, onclick: () => openEntry(entry) },
     sides,
     h('span', { class: entry.kind === 'NAPPY' ? 'pictures solid' : 'pictures' }, entry.wet && entry.dirty && icon('droplet', 'wet', 'tiny'), icon(picture, tint, 'tiny')),
     h('span', { class: 'words' }, put(h('b', null, first), { webkitLineClamp: lines }), roomy && second && h('span', null, second)),
@@ -133,7 +138,7 @@ function block({ entry, top, bottom, column, columns, clippedStart, clippedEnd, 
 
 /** Where to look first: a little before now, or the day's first entry. */
 export function aim(rows, { from, to }, now) {
-  const page = document.getElementById('page');
+  const page = pane('timeline');
   const shown = document.querySelector('.grid');
   if (!page || !shown) return;
   const first = rows.length ? Math.max(Math.min(...rows.map((it) => it.start)), from) : from + 6 * HOUR;

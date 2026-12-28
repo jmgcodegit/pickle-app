@@ -1,15 +1,18 @@
 /** A day as a strip: sleep fills it, feeds stand taller than it, nappies sit above, notes tick below. As in the Android app (ui/timeline/DayRibbon.kt). */
 import { h } from './dom.js';
 import { shapeOf } from './pictures.js';
+import { widthInside } from './shell.js';
+import { room } from './size.js';
 import { DAY, HOUR, capital, clockHourName, elapsed, isFeed, isSpan } from '../format.js';
 import { SITTINGS_LOOK_BACK, sittings } from '../sittings.js';
 
 const TOP = 17;
 const BAND = 24;
-const WIDTH = 396; // As if drawn on her phone; other screens only stretch it a little.
+const PHONE = 396; // As if drawn on her phone; other phones only stretch it a little.
 
 /** To count whole feeds, [entries] have to go back SITTINGS_LOOK_BACK further than [from]. */
 export function ribbon(entries, from, to, now, onOpen = null) {
+  const WIDTH = room() ? widthInside('.ribbon', PHONE) : PHONE;
   const x = (at) => ((Math.min(Math.max(at, from), to) - from) / (to - from)) * WIDTH;
   const end = (it) => (it.kind === 'BOTTLE' ? it.start : it.start + elapsed(it, now));
   const shown = entries.filter((it) => it.start < to && (it.start >= from || (isSpan(it) && end(it) > from)));

@@ -2,6 +2,7 @@
 import { h } from './dom.js';
 import { pill } from './bits.js';
 import { app, openSheet } from './shell.js';
+import { room } from './size.js';
 import { openEditor } from './editor.js';
 import { mayChange } from './may.js';
 import { markBadge, marks } from './marks.js';
@@ -15,9 +16,10 @@ let waiting = null;
 
 const find = (id) => app.log.entries.find((it) => it.id === id);
 
-/** One tap edits. Two quick ones on something with a note read it. */
+/** One tap edits. Two quick ones on something with a note read it. Where there is room nothing takes two: a note opens to be read, with Edit under it, and the rest to be edited. */
 export function openEntry(entry) {
   const { id } = entry;
+  if (room()) return entry.kind === 'NOTE' && noteWords(entry)?.trim() ? openNote(id) : openEditor(find(id) ?? entry);
   const again = waiting?.id === id;
   clearTimeout(waiting?.timer);
   waiting = null;

@@ -1,5 +1,6 @@
 /** Reads a QR code with the camera. Nothing is kept or sent: each picture is looked at on the phone, and forgotten. */
 import { h } from './dom.js';
+import { device } from './device.js';
 
 const EVERY = 180;
 const SIZE = 640;
@@ -53,6 +54,8 @@ export function watchForCode({ onCode, onChange }) {
       stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 1280 } } });
       if (stopped) return void stream.getTracks().forEach((it) => it.stop());
       video.srcObject = stream;
+      // Facing whoever sits there, it is easier to aim as in a mirror. The picture that is read stays as it is.
+      if (device === 'computer') video.classList.add('mirrored');
       document.addEventListener('visibilitychange', hidden);
       await video.play().catch(() => {});
       look(await ready);

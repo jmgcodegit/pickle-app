@@ -11,7 +11,7 @@ import { lookSettings } from './settings/look.js';
 import { aboutSettings } from './settings/about.js';
 
 /** From another screen, go('settings', 'baby') opens one of them: the first word given to category() is its name. */
-export const settings = { class: 'padded', view: () => view(), entered: (again, at) => openAt(at) };
+export const settings = { class: 'padded', name: 'Settings', view: () => view(), entered: (again, at) => openAt(at) };
 
 const view = () => [
   h('h1', { class: 'large-title' }, 'Settings'),

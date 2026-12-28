@@ -6,7 +6,7 @@ import { MINUTE } from '../domain.js';
 import { callCard, callSeen, callToSay } from './call.js';
 import { feverCard, feverToSay } from './fever.js';
 import { kindCard } from './comfort.js';
-import { refresh } from './shell.js';
+import { pane, refresh } from './shell.js';
 import { sinceCard } from './handover.js';
 
 /** Where there turned out to be room, and how tall it may be there, for one kind of screen. `less` leaves out all but the fact itself. */
@@ -24,7 +24,7 @@ export function slot(log, now) {
   return card && { place: 'slot', card };
 }
 
-const page = () => document.getElementById('page');
+const page = () => pane('now');
 const fits = () => page().scrollHeight <= page().clientHeight;
 
 /** What nothing on the page needs. */

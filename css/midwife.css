@@ -39,7 +39,7 @@ dialog.paper .foot { border-top: 1px solid var(--outline); }
 .for-pen { display: flex; flex-direction: column; gap: 14pt; } .for-pen li { list-style: none; display: flex; gap: 10pt; } .for-pen .box { flex: none; width: 12pt; height: 12pt; margin-top: 2pt; border: 1.5pt solid #221c22; border-radius: 2pt; } .for-pen li > div { flex: 1; }
 .for-pen .rule { height: 26pt; border-bottom: 1px solid #998f94; }
 @media print {
-  @page { margin: 14mm; }
+  @page { size: A4; margin: 14mm; }
   html:has(#paper), html:has(#paper) body { position: static; height: auto; overflow: visible; background: #fff; }
   html:has(#paper) { font: 400 11.5pt/1.4 Atkinson, system-ui, sans-serif; }
   body:has(#paper) > :not(#paper) { display: none !important; }

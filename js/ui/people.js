@@ -8,9 +8,10 @@ import { managers, onlyOwn } from './may.js';
 import { store } from './settings/saving.js';
 import { isTaken, listed } from '../people.js';
 import { qr, qrPath } from '../qr.js';
+import { onThis } from './device.js';
 
-const quiet = (...words) => h('p', { class: 'muted small' }, words);
-const say = (...words) => h('p', null, words);
+const quiet = (...words) => h('p', { class: 'muted small' }, words.map(onThis));
+const say = (...words) => h('p', null, words.map(onThis));
 
 /** One of a few, each with a line about it: [[value, words, about], ...]. */
 const options = (name, all, chosen, onChoose) => h('div', { class: 'stack', role: 'radiogroup', 'aria-label': name }, all.map(([value, words, about]) =>
@@ -175,7 +176,7 @@ export function askName() {
         h('input', { class: 'field', key: 'name', 'aria-label': 'What your baby will call you', value: name, autocapitalize: 'words', autocomplete: 'off', enterkeyhint: 'done', oninput: (e) => { name = e.target.value; sheet.draw(); }, onkeydown: (e) => e.key === 'Enter' && save() })]),
     h('div', { class: 'foot' }, isOther ? pill('Save', save, { main: isFree(), disabled: !isFree() })
       : h('div', { class: 'row' }, pill('Yes', () => sheet.close(), { icon: 'check' }), pill('No', () => { isOther = true; sheet.draw(); sheet.dialog.querySelector('input').focus(); }, { icon: 'x' }))),
-  ]);
+  ], { saves: true });
 }
 
 /** The people in the settings, this phone first. */

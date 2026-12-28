@@ -5,6 +5,10 @@ import { pill } from './bits.js';
 import { app, openSheet, tell } from './shell.js';
 import { watchForCode } from './camera.js';
 import { justJoined } from './people.js';
+import { device, isMac, onThis } from './device.js';
+
+/** Its camera looks at whoever sits there, so a code has to be held up to it: possible, but pasting is easier. */
+const isComputer = device === 'computer';
 
 /** The first opening from the Home Screen. */
 export function firstOpening(onDone) {
@@ -34,7 +38,7 @@ export function openJoin(onJoined = () => {}, again = false) {
       invite = await navigator.clipboard.readText();
       problem = null;
     } catch {
-      problem = 'Hold your finger on the box above, then tap Paste.';
+      problem = isComputer ? `Click in the box above, then press ${isMac ? '⌘V' : 'Ctrl+V'}.` : 'Hold your finger on the box above, then tap Paste.';
     }
     redraw();
   }
@@ -54,7 +58,7 @@ export function openJoin(onJoined = () => {}, again = false) {
         sheet.close();
         justJoined();
         onJoined();
-        return void tell(helper ? 'You’ve joined. You can add anything, and change what you added yourself.' : 'You’ve joined. What anyone adds now shows on every phone.');
+        return void tell(helper ? 'You’ve joined. You can add anything, and change what you added yourself.' : 'You’ve joined. What anyone adds now shows on every phone.'.replace('every phone', onThis('every phone')));
       }
       problem = answer.message;
     }
@@ -82,7 +86,7 @@ export function openJoin(onJoined = () => {}, again = false) {
 
   const scanning = () => [
     h('div', { class: 'body' }, h('h1', { class: 'large-title' }, 'Scan the code'),
-      h('p', { class: 'muted' }, 'On a phone that already has the log, open Settings, then Sharing, and tap Invite someone. Point this phone at the code.'),
+      h('p', { class: 'muted' }, 'On a phone that already has the log, open Settings, then Sharing, and tap Invite someone. ', isComputer ? 'Hold it up to this computer’s camera, with the code towards it.' : onThis('Point this phone at the code.')),
       camera.problem ? h('p', { class: 'problem', role: 'alert' }, camera.problem) : h('div', { class: 'camera', key: 'camera' }, camera.video),
       problem && h('p', { class: 'problem', role: 'alert' }, problem)),
     h('div', { class: 'foot' }, pill('Back', () => { stopCamera(); problem = null; redraw(); })),
@@ -95,9 +99,11 @@ export function openJoin(onJoined = () => {}, again = false) {
         h('input', { class: 'field', value: name, placeholder: 'Mum', autocapitalize: 'words', autocomplete: 'off', enterkeyhint: 'next', oninput: (e) => { name = e.target.value; redraw(); }, onkeydown: (e) => e.key === 'Enter' && e.target.blur() })),
       h('label', { class: 'labelled', key: 'invite' }, h('span', null, 'The invite: copy the whole message you were sent'),
         h('textarea', { class: 'field', rows: 3, autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', placeholder: 'Paste it here', value: invite, oninput: (e) => { invite = e.target.value; problem = null; redraw(); } })),
-      h('div', { class: 'row' }, pill('Paste', paste, { icon: 'clipboard-paste' }), pill('Scan the code', scan, { icon: 'qr-code' })),
+      isComputer ? h('div', { class: 'stack' }, pill('Paste the invite', paste, { icon: 'clipboard-paste', main: !invite.trim() }), pill('Scan the code with the camera', scan, { icon: 'qr-code', quiet: true }),
+        h('p', { class: 'muted small' }, 'On the phone that has the log, open Settings, then Sharing. Tap Invite someone, Show the code, then Send as text instead, and send it to yourself.'))
+        : h('div', { class: 'row' }, pill('Paste', paste, { icon: 'clipboard-paste' }), pill('Scan the code', scan, { icon: 'qr-code' })),
       problem && h('p', { class: 'problem', role: 'alert' }, problem),
-      h('p', { class: 'muted small' }, again ? 'Everything on this phone comes along. Nothing is lost.' : 'Anything already logged on this phone is added to it. Nothing is lost.')),
+      h('p', { class: 'muted small' }, onThis(again ? 'Everything on this phone comes along. Nothing is lost.' : 'Anything already logged on this phone is added to it. Nothing is lost.'))),
     h('div', { class: 'foot' }, h('div', { class: 'row' }, pill('Close', () => sheet.close()), pill(working ? 'Joining' : 'Join', join, { main: true, wide: true, disabled: working || !invite.trim() }))),
-  ]), { whole: true, onAway: () => !working, onClosed: stopCamera });
+  ]), { whole: true, saves: true, onAway: () => !working, onClosed: stopCamera });
 }

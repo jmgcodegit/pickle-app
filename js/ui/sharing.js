@@ -2,6 +2,7 @@
 import { h } from './dom.js';
 import { icon } from './pictures.js';
 import { app, go } from './shell.js';
+import { onThis } from './device.js';
 
 const WAIT = 5_000;
 let unsettledSince = null;
@@ -9,7 +10,12 @@ let unsettledSince = null;
 const waitingWords = (count) => (count === 1 ? '1 thing is waiting to be sent' : `${count} things are waiting to be sent`);
 
 /** [others]: how many share it besides this phone. */
-export function sharingWords({ on, state, message, waiting }, others = 1) {
+export function sharingWords(sharing, others = 1) {
+  const [picture, state, about] = wordsFor(sharing, others);
+  return [picture, state, onThis(about)];
+}
+
+function wordsFor({ on, state, message, waiting }, others) {
   if (!on) return ['smartphone', 'Not shared', 'This log is only on this phone.'];
   switch (state) {
     case 'live': return waiting ? ['upload', 'Sending', `${waitingWords(waiting)}.`] : ['check', 'Live', others > 1 ? 'All your phones have the same log.' : others ? 'Both phones have the same log.' : 'Everything is sent.'];
@@ -25,6 +31,6 @@ export function sharingSign() {
   if (!on || (state === 'live' && !waiting)) { unsettledSince = null; return null; }
   unsettledSince ??= Date.now();
   if (state !== 'trouble' && Date.now() - unsettledSince < WAIT) return null;
-  const words = state === 'trouble' ? 'Sharing needs a look' : [state === 'offline' ? 'Offline' : 'Not sent yet', waiting ? `${waiting} waiting to be sent` : 'saved on this phone'].join(', ');
+  const words = state === 'trouble' ? 'Sharing needs a look' : [state === 'offline' ? 'Offline' : 'Not sent yet', waiting ? `${waiting} waiting to be sent` : onThis('saved on this phone')].join(', ');
   return h('button', { class: 'link', onclick: () => go('settings', 'sharing') }, icon('circle-alert', 'muted', 'small'), words);
 }

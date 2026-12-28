@@ -2,7 +2,7 @@
 import { h } from './dom.js';
 import { elephant, icon } from './pictures.js';
 import { pill } from './bits.js';
-import { app, openSheet, refresh } from './shell.js';
+import { app, openSheet, pane, refresh } from './shell.js';
 import { away, openGuide } from './guide.js';
 import { sourcesRow } from './sources.js';
 import { effortsOf, isAway, kindWord, messages, noMemory, pageFor, pageTitle, puttingAway, remembering, said } from '../comfort.js';
@@ -49,7 +49,7 @@ export function kindCard(log, now) {
   const efforts = hasKindWords() ? effortsOf(log.entries, log.baby.born, now) : null;
   if (!efforts || isAway(remembered(), efforts)) return null;
   const { feed, sleep } = log.running;
-  const page = document.getElementById('page');
+  const page = pane('now');
   const trying = [Math.floor(now / MINUTE), feed?.id, sleep?.id, page.clientWidth, page.clientHeight, document.documentElement.style.fontSize].join(' ');
   if (trying !== tried) [tried, longest] = [trying, Infinity];
   const word = kindWord(efforts, remembered(), messages.filter((it) => it.text.length <= longest));
@@ -69,7 +69,7 @@ export function kindCard(log, now) {
 /** It goes as soon as the page would have to scroll. */
 function fit() {
   const card = document.querySelector('.kind');
-  const page = document.getElementById('page');
+  const page = pane('now');
   card.hidden = false;
   roomy = page.scrollHeight <= page.clientHeight;
   card.hidden = !roomy;

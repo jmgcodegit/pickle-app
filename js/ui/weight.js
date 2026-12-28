@@ -45,7 +45,7 @@ export function openWeight(title, before, onSave) {
         h('p', { class: `small typed${problem ? ' accent' : ' muted'}`, role: 'status' }, problem ?? (pounds ? '' : 'Such as 3.42'))),
       h('div', { class: 'foot' }, h('div', { class: 'row' }, pill('Cancel', () => sheet.close()), pill(shown ? `Save ${shown}` : 'Save', save, { main: Boolean(shown), disabled: !shown, wide: true }))),
     ];
-  });
+  }, { saves: true });
   focus();
 }
 
@@ -70,7 +70,7 @@ function chart(known) {
   const last = all.length - 1;
   const found = all.findIndex((it) => it.day === picked);
   const at = found < 0 ? last : found;
-  const { width, of } = measure();
+  const { width, of } = measure('.weighed');
   const line = parseFloat(getComputedStyle(document.documentElement).fontSize) * .706 * 1.4;
   const height = 96 + 2 * line;
   const [edge, top, base] = [8, line + 8, height - line - 4];

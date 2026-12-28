@@ -6,15 +6,17 @@ import { app, refresh, tell } from './shell.js';
 import { onHomeScreen } from './install.js';
 import { GAPS, gapMinutes, setGap } from './gap.js';
 import { NotSaved } from '../log.js';
+import { device, onThis } from './device.js';
 import { missing, renew, setMinutes, tryNow, turnOff, turnOn } from '../push.js';
 
 const PATIENCE = 90_000;
+const isComputer = device === 'computer';
 const WHY_NOT = {
-  pretend: 'Not in this made-up log. Once Pickle is on the Home Screen and shared, you can turn them on here.',
-  home: 'These only work when Pickle is opened from the Home Screen. In Safari, tap Share, then Add to Home Screen.',
-  push: 'This phone can’t show them. An iPhone needs iOS 16.4 or later: look in its Settings, under General, Software Update.',
+  pretend: `Not in this made-up log. Once Pickle is ${isComputer ? 'installed' : 'on the Home Screen'} and shared, you can turn them on here.`,
+  home: isComputer ? 'These only work once Pickle is installed on this computer, and opened from there.' : 'These only work when Pickle is opened from the Home Screen. In Safari, tap Share, then Add to Home Screen.',
+  push: isComputer ? 'This browser can’t show them.' : onThis(`This phone can’t show them. ${device === 'iPad' ? 'An iPad needs iPadOS' : 'An iPhone needs iOS'} 16.4 or later: look in its Settings, under General, Software Update.`),
   sharing: 'The Android phone sends these, so the two phones need to share one log first. Look under Sharing.',
-  denied: 'Notifications are turned off for Pickle. In the iPhone’s Settings, tap Notifications, then Pickle, and turn on Allow Notifications.',
+  denied: isComputer ? 'Notifications are turned off for Pickle. Allow them in this computer’s settings, and in the browser’s.' : 'Notifications are turned off for Pickle. In the iPhone’s Settings, tap Notifications, then Pickle, and turn on Allow Notifications.'.replace('iPhone', device === 'iPad' ? 'iPad' : 'iPhone'),
 };
 
 /** The switch is being turned, and which way. */
@@ -27,7 +29,7 @@ const isOn = () => Boolean(app.log.push?.on && Notification.permission === 'gran
 
 export const isReminding = () => !app.pretending && isOn();
 
-const failed = (error) => tell(error instanceof NotSaved ? error.message : 'That didn’t work. Check that this phone is online, then try again.', { trouble: true });
+const failed = (error) => tell(onThis(error instanceof NotSaved ? error.message : 'That didn’t work. Check that this phone is online, then try again.'), { trouble: true });
 const work = (promise) => promise.catch(failed).finally(refresh);
 
 /** Has to ask before anything else happens, or iOS no longer counts it as an answer to the tap. */
@@ -67,7 +69,7 @@ export function reminders() {
   const why = app.pretending ? 'pretend' : missing({ home: onHomeScreen(), sharing: log.sharing.on });
   const { push } = log;
   const on = why ? false : turning ?? isOn();
-  return h('div', { class: 'stack', key: 'reminders' }, h('p', null, 'Reminders on this phone'),
+  return h('div', { class: 'stack', key: 'reminders' }, h('p', null, onThis('Reminders on this phone')),
     why ? h('p', { class: 'muted small' }, WHY_NOT[why]) : [
       choices('Reminders', [[false, 'Off'], [true, 'Remind me']], on, turn),
       turning && h('p', { class: 'muted small', role: 'status' }, 'One moment.'),
@@ -79,7 +81,7 @@ export function reminders() {
         trial && h('div', { class: 'state', role: 'status' }, icon(trialWords()[0], 'muted'), h('p', { class: 'small' }, trialWords()[1])),
       ],
       h('p', { class: 'muted small' }, 'The Android phone sends it, so that one has to be switched on, online and have Pickle 1.2.6 or later. Don’t rely on it alone.'),
-      h('p', { class: 'muted small' }, 'No sound while this iPhone is on silent. A Focus, such as Sleep, holds it back unless you allow Pickle there: Settings, Focus, Apps.'),
+      h('p', { class: 'muted small' }, isComputer ? 'Nothing comes while this computer is asleep or offline. A phone is better for this.' : `No sound while this ${device === 'iPad' ? 'iPad' : 'iPhone'} is on silent. A Focus, such as Sleep, holds it back unless you allow Pickle there: Settings, Focus, Apps.`),
     ]);
 }
 

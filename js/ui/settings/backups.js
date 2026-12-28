@@ -4,6 +4,7 @@ import { app, refresh } from '../shell.js';
 import { clock, dateOf, dayName } from '../../domain.js';
 import { category, line, quiet } from './category.js';
 import { trouble } from './saving.js';
+import { device } from '../device.js';
 
 const SAVED = 'pickle-backup-at';
 let savedAt = null;
@@ -26,9 +27,9 @@ export function backupLine(at, now, { on, state, waiting }) {
 }
 
 export const backupSettings = () => category('backups', 'Backups', 'download', backupLine(lastSaved(), Date.now(), app.log.sharing), () => [
-  quiet('Deleting Pickle from the Home Screen deletes the log on this phone.'),
+  quiet(device === 'computer' ? 'The log is kept in this browser. Clearing its data for this page, or removing the app, may delete it.' : 'Deleting Pickle from the Home Screen deletes the log on this phone.'),
   pill('Save a backup', backUp, { icon: 'download' }),
-  quiet('The whole log as a file, to keep in Files or send to yourself. The Android app can read it.'),
+  quiet(device === 'computer' ? 'The whole log as a file. The Android app can read it.' : 'The whole log as a file, to keep in Files or send to yourself. The Android app can read it.'),
 ]);
 
 async function backUp() {

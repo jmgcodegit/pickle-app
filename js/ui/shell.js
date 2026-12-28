@@ -2,6 +2,8 @@
 import { setTracksSleep, tracksSleep } from './prefs.js';
 import { draw, h, morphChildren } from './dom.js';
 import { icon } from './pictures.js';
+import { room, whenRoomChanges } from './size.js';
+import { onThis } from './device.js';
 import { action, badge, pill, stoolChoices } from './bits.js';
 import { offerAfter } from './meaning.js';
 import { NotAllowed, NotSaved } from '../log.js';
@@ -10,6 +12,9 @@ import { changeEntry, deleteEntry, isShakyTap, joinUndo, perform as domainPerfor
 
 const BANNER = 10_000;
 const PLACES = [['now', 'Now', 'house'], ['timeline', 'Timeline', 'chart-no-axes-gantt'], ['summary', 'Summary', 'clipboard-list'], ['settings', 'Settings', 'settings']];
+
+/** What stands side by side where there is room for it. The first gives the place its name. */
+const BESIDE = { two: { now: ['now', 'timeline'] }, three: { now: ['now', 'timeline', 'summary'], timeline: ['timeline', 'list'] } };
 
 export const app = { /** @type {import('../log.js').Log} */ log: null, place: 'now', pretending: false };
 
@@ -26,11 +31,39 @@ export function start(views, idle) {
   Object.assign(screens, views);
   whenIdle = idle;
   const root = document.getElementById('app');
-  parts = { page: h('main', { id: 'page', tabindex: '-1' }), banner: h('div', { id: 'banner', role: 'status', 'aria-live': 'polite' }), nav: h('nav', { 'aria-label': 'Places' }) };
+  parts = { root, page: h('main', { id: 'page', tabindex: '-1' }), banner: h('div', { id: 'banner', role: 'status', 'aria-live': 'polite' }), nav: h('nav', { 'aria-label': 'Places' }) };
   const pretending = app.pretending && h('p', { class: 'pretending' }, 'Made-up entries, to try things out. Nothing here is kept. ', h('a', { href: './' }, 'Finish'));
   root.replaceChildren(...[pretending, parts.page, parts.banner, parts.nav].filter(Boolean));
+  lay();
+  whenRoomChanges(() => { lay(); parts.page.replaceChildren(); refresh(); settle(); });
   tick();
+  settle();
   document.addEventListener('visibilitychange', () => document.hidden || refresh());
+}
+
+/** At the side, the places come before the page for the Tab key and for screen readers too. */
+const lay = () => (room() ? parts.page.before(parts.nav) : parts.root.append(parts.nav));
+
+const beside = () => BESIDE[room()]?.[app.place] ?? null;
+const shown = () => beside() ?? [app.place];
+/** Whether [name] can be seen now, by itself or beside something else. */
+export const isShown = (name) => shown().includes(name);
+/** What scrolls when [name] is scrolled: the page, or its own column. */
+export const pane = (name) => parts?.page.querySelector(`:scope > [data-of='${name}']`) ?? parts?.page ?? null;
+
+/** Scrolls each to where it is best looked at first. */
+const settle = () => { for (const name of shown()) screens[name].settle?.(); };
+
+const measuring = new Set();
+/** How wide the inside of [selector] is where there are columns. Until it is there it counts as [usual], and is drawn again if that was wrong. */
+export function widthInside(selector, usual) {
+  const find = () => { const it = document.querySelector(selector); return it ? it.clientWidth : 0; };
+  const width = find() || usual;
+  if (!measuring.has(selector)) {
+    measuring.add(selector);
+    queueMicrotask(() => { measuring.delete(selector); const now = find(); if (now && now !== width) refresh(); });
+  }
+  return width;
 }
 
 /** Timers count in seconds, everything else in minutes. Redrawing changes only what differs. */
@@ -43,11 +76,12 @@ function tick() {
 
 export function refresh() {
   if (!parts) return;
-  const { class: name, view } = screens[app.place];
-  parts.page.className = name;
-  draw(parts.page, view());
+  const columns = beside();
+  parts.page.className = columns ? 'beside' : screens[app.place].class;
+  draw(parts.page, columns ? columns.map((name) => h('section', { class: `pane ${screens[name].class}`, 'data-of': name, 'aria-label': screens[name].name, key: name }, screens[name].view())) : screens[app.place].view());
   drawBanner();
-  draw(parts.nav, ...PLACES.slice(0, 2).map(place), h('button', { class: 'say', 'aria-label': 'Say or type what happened', onclick: () => app.say() }, icon('mic')), ...PLACES.slice(2).map(place));
+  const say = h('button', { class: 'say', 'aria-label': 'Say or type what happened', onclick: () => app.say() }, icon('mic'));
+  draw(parts.nav, ...(room() ? [say, ...PLACES.map(place), app.keysButton?.()].filter(Boolean) : [...PLACES.slice(0, 2).map(place), say, ...PLACES.slice(2).map(place)]));
   for (const sheet of sheets) sheet.draw();
 }
 
@@ -57,7 +91,7 @@ const place = ([name, text, picture]) => h('button', { class: 'place', 'aria-cur
 export function go(name, at = null) {
   const again = app.place === name;
   app.place = name;
-  screens[name].entered?.(again, at);
+  for (const it of shown()) screens[it].entered?.(again, at);
   parts.page.replaceChildren();
   parts.page.scrollTop = 0;
   dismiss();
@@ -69,9 +103,10 @@ export function go(name, at = null) {
 /**
  * Something on top of the page. [view] returns its body and its foot, and is asked again whenever anything changes.
  * [onAway] can keep it open when it is dismissed with a tap beside it, by returning false.
+ * [saves]: the main button in its foot is what Enter does (keys.js). [wide] has two columns where there is room.
  */
-export function openSheet(name, view, { whole = false, onAway = () => true, onClosed = () => {} } = {}) {
-  const dialog = h('dialog', { class: whole ? 'whole' : null, 'aria-label': name });
+export function openSheet(name, view, { whole = false, wide = false, saves = false, onAway = () => true, onClosed = () => {} } = {}) {
+  const dialog = h('dialog', { class: whole ? 'whole' : wide ? 'wide' : null, 'data-saves': saves, 'aria-label': name });
   const sheet = {
     draw() { morphChildren(dialog, [h('div', { class: 'sheet', tabindex: '-1', autofocus: true }, view(sheet))]); },
     close() { if (dialog.open) dialog.close(); },
@@ -96,7 +131,8 @@ export function openSheet(name, view, { whole = false, onAway = () => true, onCl
 }
 
 /** A question with two answers. */
-export function ask(title, text, yes, onYes, { danger = false } = {}) {
+export function ask(heading, about, yes, onYes, { danger = false } = {}) {
+  const [title, text] = [heading, about].map(onThis);
   openSheet(title, (sheet) => [
     h('div', { class: 'body' }, h('h2', { class: 'title' }, title), h('p', { class: 'muted' }, text)),
     h('div', { class: 'foot' }, pill(yes, () => { sheet.close(); onYes(); }, { icon: danger ? 'trash-2' : null, main: !danger, tint: danger ? 'danger' : null }), pill('Cancel', () => sheet.close(), { quiet: true })),
@@ -120,6 +156,21 @@ export function dismiss() {
   if (parts) drawBanner();
 }
 
+/** Where there is room: over the buttons of the first screen, or if it would cover a timer there, beside them; elsewhere at the bottom, and above Add. */
+function besideButtons(card) {
+  const box = (it) => it?.getBoundingClientRect();
+  const tiles = parts.page.querySelector('.tiles');
+  const above = [...parts.page.querySelectorAll('.middle > *')].at(-1);
+  const fits = tiles && (!above || box(tiles).top - box(above).bottom > card.offsetHeight + 16);
+  const where = pane(tiles && !fits && isShown('timeline') ? 'timeline' : 'now');
+  const buttons = fits || where === parts.page ? tiles ?? where.querySelector('.adding .pill') : where.querySelector('.adding .pill');
+  const { left, width } = box(where);
+  const { height } = box(parts.root);
+  const wide = Math.min(width - 32, 620);
+  const up = Math.min(Math.max(height - (box(buttons)?.top ?? Infinity) + 10, 24), height - 220);
+  Object.assign(card.style, { left: `${Math.round(left + (width - wide) / 2)}px`, right: 'auto', width: `${Math.round(wide)}px`, bottom: `${Math.round(up)}px` });
+}
+
 /** How far up the message goes: over the strip on the first screen, over Add on the timeline, else just over the microphone. */
 function aboveButtons() {
   const { height } = parts.page.parentNode.getBoundingClientRect();
@@ -141,8 +192,9 @@ function drawBanner() {
     h('div', { class: 'line' }, trouble ? icon('circle-alert', 'danger') : about && badge(about), h('p', { class: 'words' }, message), buttons),
     about?.kind === 'NAPPY' && about.dirty && undo && mayChange(about) && stoolChoices(about.stool, banner.others, (stool) => colour(about, stool, undo), () => { banner.others = true; drawBanner(); }),
   );
-  card.style.bottom = `${aboveButtons()}px`;
+  if (!room()) card.style.bottom = `${aboveButtons()}px`;
   draw(parts.banner, card);
+  if (room()) besideButtons(parts.banner.firstChild);
 }
 
 const asking = ({ picture: [picture, tint], title, words, yes, no, onYes, soft = false }, undo, key) => h('div', { class: 'banner', key },
@@ -158,7 +210,7 @@ async function colour(nappy, stool, undo) {
 
 // Changing the log
 
-const trouble = (words) => tell(app.log.trouble ?? words, { trouble: true });
+const trouble = (words) => tell(onThis(app.log.trouble ?? words), { trouble: true });
 
 /** Writes what a tap, a sentence or the editor came to (see domain.js). True once it is safely on the phone. */
 export async function write({ save = [], remove = [] }) {

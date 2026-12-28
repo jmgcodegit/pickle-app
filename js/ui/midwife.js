@@ -6,6 +6,7 @@ import { app, openSheet } from './shell.js';
 import { tracksSleep } from './prefs.js';
 import { notices } from './notice.js';
 import { openQuestionList, questionRows } from './questions.js';
+import { device, isMac, onThis } from './device.js';
 import { MINUTE, clock, perform } from '../domain.js';
 import { VISITORS, newVisit, visitStart } from '../marked.js';
 import { CAUTION, WHOLE_DAYS, firstPeriod, midwifePage, midwifeText, periodsFor } from '../midwife.js';
@@ -54,7 +55,8 @@ export function openMidwife() {
     began = false;
     layOut();
     try { window.print(); } catch { /* The same as when nothing happens. */ }
-    setTimeout(() => began || notice.say(`This phone can’t print from here.${navigator.share ? ' Share it as text instead.' : ''} An update to iOS may put this right.`, { trouble: true }), PRINTS_WITHIN);
+    setTimeout(() => began || notice.say(device === 'computer' ? `The window for printing didn’t open. Try ${isMac ? '⌘P' : 'Ctrl+P'}.`
+      : onThis(`This phone can’t print from here.${navigator.share ? ' Share it as text instead.' : ''} An update to iOS may put this right.`), { trouble: true }), PRINTS_WITHIN);
   }
 
   const sheet = openSheet('For the midwife', () => {
@@ -68,7 +70,7 @@ export function openMidwife() {
           h('button', { class: 'inline', onclick: () => { rows.keepAll(); openQuestionList(); } }, 'Add a question')),
         h('section', { key: 'here' }, pill('They were here', () => openVisit(notice), { icon: 'stethoscope' }), h('p', { class: 'muted small' }, 'Notes the visit down now. Next time, this page begins there.'))),
       h('div', { class: 'foot' }, notice.view(),
-        h('div', { class: 'row' }, pill('Close', () => sheet.away()), pill('Print', print, { quiet: true }),
+        h('div', { class: 'row' }, pill('Close', () => sheet.away()), pill('Print', print, { quiet: device !== 'computer' }),
           pill(navigator.share ? 'Share as text' : 'Copy as text', navigator.share ? share : copy, { main: true, wide: true }))),
     ];
   }, { whole: true, onAway: () => { rows.keepAll(); return true; }, onClosed: () => { rows.keepAll(); removeEventListener('beforeprint', onPrint); document.getElementById('paper')?.remove(); } });

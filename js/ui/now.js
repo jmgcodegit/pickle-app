@@ -2,7 +2,7 @@
 import { h } from './dom.js';
 import { elephant, icon } from './pictures.js';
 import { bigDuration, choices, pill } from './bits.js';
-import { app, alter, go, perform, refresh } from './shell.js';
+import { app, alter, go, isShown, perform, refresh } from './shell.js';
 import { markBadge, marks } from './marks.js';
 import { ribbon } from './ribbon.js';
 import { openBottle, openNote } from './quick.js';
@@ -15,12 +15,13 @@ import {
   ASK_FEED_AFTER, ASK_SLEEP_AFTER, DAY, HOUR, MINUTE, SIDES, age, babyName, clock, dateOf, dayName, describeFeed, duration, elapsed, feedingTime, guideFor, guideQuestion,
   isPaused, label, lastSide, lastWhole, nextFeed, sinceLastFeed, stopwatch, suggestedSide, withEnd,
 } from '../domain.js';
+import { onThis } from './device.js';
 import { SITTINGS_LOOK_BACK, wholeInWords } from '../sittings.js';
 
 /** When "Still going" was tapped, by entry: ask again only after as long again. */
 const askAgain = new Map();
 
-export const now = { class: 'home', view };
+export const now = { class: 'home', name: 'Now', view };
 
 function view() {
   const { log } = app;
@@ -33,12 +34,12 @@ function view() {
   const said = slot(log, present);
   const instead = (place, usual) => (said?.place === place ? said.card : usual);
   return h('div', { class: feed ? 'now feeding' : 'now' },
-    header(log, present), log.trouble && h('p', { class: 'problem', role: 'alert' }, log.trouble), sharingSign(), instead('expect', !feed && !sleep && expect(log, present)), instead('slot', null),
+    header(log, present), log.trouble && h('p', { class: 'problem', role: 'alert' }, onThis(log.trouble)), sharingSign(), instead('expect', !feed && !sleep && expect(log, present)), instead('slot', null),
     h('div', { class: 'middle' },
       feed && feedCard(feed, present, who, Boolean(sleep)),
       sleep && (feed && elapsed(sleep, present) < ASK_SLEEP_AFTER ? sleepRow(sleep, present, who) : sleepCard(sleep, present, who, Boolean(feed))),
       !feed && (!last ? !sleep && welcome(log) : sleep ? lastFeedLine(last, present, who, log) : sinceLast(last, present, who, log)),
-      instead('ribbon', recent.length > 0 && ribbon(seen(log.entries).filter((it) => it.start > present - DAY - SITTINGS_LOOK_BACK), present - DAY, present, present, () => go('timeline')))),
+      instead('ribbon', recent.length > 0 && !isShown('timeline') && ribbon(seen(log.entries).filter((it) => it.start > present - DAY - SITTINGS_LOOK_BACK), present - DAY, present, present, () => go('timeline')))),
     tiles(log, present, feed, sleep));
 }
 
@@ -135,11 +136,16 @@ function tiles(log, present, feed, sleep) {
     h('div', { class: 'row', key: 'second' }, h('div', { class: 'seamed nappies' }, nappy('Wet', true, false), nappy('Dirty', false, true), nappy('Mixed', true, true)), tile('Note', [['notebook-pen', 'note']], openNote))]);
 }
 
+/** Starts there, goes on there, or switches to it. */
+export function sideTapped(side) {
+  const { feed } = app.log.running;
+  return perform(!feed ? { type: 'startFeed', side } : isPaused(feed) ? { type: 'resumeFeed', side } : { type: 'switchSide', to: side });
+}
+
 function sideTile(side, feed, next) {
   const here = feed && !isPaused(feed) && lastSide(feed) === side;
   const hint = here ? 'feeding' : feed && isPaused(feed) ? 'resume' : feed ? 'switch' : side === next ? 'next' : null;
-  const what = !feed ? { type: 'startFeed', side } : isPaused(feed) ? { type: 'resumeFeed', side } : { type: 'switchSide', to: side };
   // While feeding, the solid colour belongs to Stop.
-  return h('button', { class: !feed && side === next ? 'tile side next-side' : 'tile side', onclick: () => perform(what), 'aria-label': [`Feed ${label(side).toLowerCase()}`, hint].filter(Boolean).join(', ') },
+  return h('button', { class: !feed && side === next ? 'tile side next-side' : 'tile side', onclick: () => sideTapped(side), 'aria-label': [`Feed ${label(side).toLowerCase()}`, hint].filter(Boolean).join(', ') },
     h('span', null, 'Feed'), h('b', null, label(side)), hint && h('span', { class: 'hint' }, hint));
 }

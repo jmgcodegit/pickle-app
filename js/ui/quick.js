@@ -33,7 +33,7 @@ export function openBottle() {
     h('div', { class: 'body' }, h('div', { class: 'head' }, icon('milk', 'bottle'), h('h2', { class: 'title' }, 'Bottle')),
       amountFields(amountMl, (it) => { amountMl = it; sheet.draw(); }), milkChoice(milk, (it) => { milk = it; sheet.draw(); })),
     h('div', { class: 'foot' }, pill(amountMl === null ? 'Save without an amount' : `Save ${ml(amountMl)}`, () => { sheet.close(); perform({ type: 'logBottle', amountMl, milk }); }, { main: true })),
-  ]);
+  ], { saves: true });
 }
 
 export function openNote() {
@@ -47,6 +47,6 @@ export function openNote() {
       h('button', { class: 'choice note-kind', 'aria-pressed': String(isQuestion), 'aria-label': 'Question to ask at the next visit', onclick: () => { isQuestion = !isQuestion; sheet.draw(); sheet.dialog.querySelector('textarea').focus(); } }, icon('circle-question-mark', null, 'small'), 'Question')),
     h('div', { class: 'foot' }, leaving && h('p', { class: 'strong', role: 'alert' }, 'Save this before closing?'),
       h('div', { class: 'row' }, leaving && pill('Discard', () => sheet.close()), pill(text.trim() ? 'Save' : 'Write something first', save, { main: Boolean(text.trim()), disabled: !text.trim(), wide: true }))),
-  ], { onAway: () => { if (!text.trim() || leaving) return true; leaving = true; return false; } });
+  ], { saves: true, onAway: () => { if (!text.trim() || leaving) return true; leaving = true; return false; } });
   sheet.dialog.querySelector('textarea').focus();
 }
