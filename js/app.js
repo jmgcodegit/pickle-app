@@ -10,6 +10,8 @@ import { summary } from './ui/summary.js';
 import { settings } from './ui/settings.js';
 import { openEditor } from './ui/editor.js';
 import { openSay } from './ui/say.js';
+import { keepReminders } from './ui/remind.js';
+import { lookAtNames } from './ui/people.js';
 
 const query = new URLSearchParams(location.search);
 const remembered = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
@@ -49,7 +51,8 @@ async function open() {
     if (!app.pretending) remember('pickle-started');
     start({ now, timeline, summary, settings }, idle);
   };
-  log.addEventListener('change', () => refresh());
+  log.addEventListener('change', () => { refresh(); if (started) lookAtNames(busy); });
+  if (!app.pretending) keepReminders(log);
   const isNew = !log.sharing.on && !log.entries.length && !log.trouble && !(app.pretending ? query.get('pretend') !== 'first' : remembered('pickle-started'));
   if (isNew) alone(() => firstOpening(begin));
   else begin();

@@ -5,7 +5,7 @@
  * @typedef {import('./format.js').Entry} Entry
  * @typedef {{ kind: 'feed'|'sleep', at: number, length: number }} Block  Minutes from the top of the picture.
  */
-import { MINUTE, addDays, allGuides, dateOf, dayOfLife, elapsed, guideFor, isAhead, isFeed, momentOf, timeOf } from './domain.js'
+import { MINUTE, addDays, allGuides, dateOf, dayOfLife, elapsed, feedsAround, guideFor, guideSources, isAhead, isFeed, momentOf, nhsPage, timeOf } from './domain.js'
 
 export const WHOLE_DAY = 1440
 /** An example day begins at 7 am, and its night at 7 pm. */
@@ -99,7 +99,7 @@ export function herDay(entries, which, now, withSleep) {
     start, blocks: [...sleeps, ...feeds.map(place('feed'))],
     nappies: nappies.map((it) => ({ at: top(it.start), wet: it.wet || !it.dirty, dirty: it.dirty })).sort((a, b) => a.at - b.at),
     // Counted as in the Summary: what began within the time.
-    feeds: feeds.filter((it) => it.start >= from).length, wet: nappies.filter((it) => it.wet).length, dirty: nappies.filter((it) => it.dirty).length,
+    feeds: feedsAround(entries, { from, to }, now).filter((it) => it.start >= from && it.start < to).length, wet: nappies.filter((it) => it.wet).length, dirty: nappies.filter((it) => it.dirty).length,
     slept: sleeps.length ? sum(sleeps.map((it) => it.length)) : null,
     isEmpty: feeds.length + sleeps.length + nappies.length === 0,
   }
@@ -147,7 +147,7 @@ export const halves = (/** @type {number} */ hours) => `${Math.floor(hours)}${ho
 export const words = {
   name: 'A typical day', about: 'Example days at different ages, and sleep for the two of you',
   pages: { ages: 'All ages', one: 'One age', night: 'Sleep' },
-  help: 'When to get help', how: 'How we know',
+  help: 'When to get help',
   firstDays: 'The first few days are different from all of these. Feeds can come every 1 to 3 hours, day and night. Go by your baby and your midwife, not by this.',
   asleep: 'Asleep', feeding: 'Feeding', awake: 'Awake', now: 'now',
 
@@ -174,7 +174,7 @@ export const words = {
   worried: 'Worried about feeds or nappies?',
 
   nightTitle: 'Sleep, for the two of you', longest: 'The longest stretch at night', longestAbout: 'Averages from studies. Plenty of healthy babies sleep for less.',
-  twoWays: 'The lower number is from movement sensors, which can count wriggling as waking. The higher one is from parents’ diaries, which miss wakings nobody noticed. For your own sleep, the diary number is closer, but many babies are well below it.',
+  twoWays: 'The lower number is from movement sensors, the higher one from parents’ diaries. Many babies are well below the higher one.',
   nhsStretch: 'The NHS says some babies sleep for 5 to 8 hours or longer at night at 3 to 6 months, but not all.',
   noNeed: ['No need to aim for long stretches', 'In the first few weeks, breastfed babies should have at least 8 to 12 feeds every 24 hours, as a very rough guide, and night feeds help build up milk. Some newborns are too sleepy to ask. If yours often goes more than 3 hours between feeds, or is hard to rouse for them, ask your midwife what to do. If your baby is hard to wake, call 999.'],
   safer: 'For every sleep, day and night: on their back, in their own clear cot or Moses basket, in the same room as you, for at least the first 6 months.', saferLink: 'Safer sleep on the NHS website',
@@ -187,13 +187,6 @@ export const words = {
     'This plan needs expressed milk or formula for the feeds you sleep through. In the early weeks, night feeds build up your milk, and bottles of formula can lower it, so talk to your midwife or health visitor first. Once breastfeeding is going well, your partner could give a bottle of expressed milk now and then.',
     'Until then, share it another way: your partner can bring the baby and settle them afterwards, then take over the early morning changing and dressing so you can go back to sleep.'],
   yourselves: ['Looking after yourselves', 'Try to sleep when your baby sleeps, even in the day. A friend or relative could watch the baby while you nap. If you can’t sleep even when your baby does, or feel tired all the time or low, talk to your GP or health visitor.'],
-  yourselvesLink: 'Sleep and tiredness after having a baby (NHS)',
-
-  measured: ['What’s measured and what’s made up',
-    'The example days and the example night are made up. We built them so that sleep, feeding and nappies fit the figures below. Nobody measured these days, and no baby has to follow them.',
-    'The hours of sleep, the longest stretches and the 4 to 13 breastfeeds were measured in studies. The 8 to 12 feeds and the nappy numbers are from NHS advice.',
-    'A rough guide only, not medical advice. If your baby came early or has been unwell, go by what your own midwife or doctor told you.'],
-  nhsPages: 'NHS pages', checked: 'We checked these in December 2026. They may have changed since, so tap one for the latest.', studiesPart: 'Studies and charities',
 }
 
 /** What the guide has a number for, with the rest of its line. The others are only the guide's line. */
@@ -206,20 +199,19 @@ export const bigNumbers = (age, isFirstWeek) => ({
   two: { wet: ['6 or more', 'heavy, wet nappies every 24 hours.'] },
 }[age.id] ?? {})
 
-/** [title, address, when it was last reviewed] */
-export const nhsPages = {
-  SLEEP: ['Helping your baby to sleep', 'https://www.nhs.uk/baby/caring-for-a-newborn/helping-your-baby-to-sleep/', 'January 2025'],
-  TIRED: ['Sleep and tiredness after having a baby', 'https://www.nhs.uk/baby/support-and-services/sleep-and-tiredness-after-having-a-baby/', 'August 2026'],
-  SIDS: ['Sudden infant death syndrome (SIDS)', 'https://www.nhs.uk/baby/caring-for-a-newborn/sudden-infant-death-syndrome-sids/', 'November 2025'],
-  FIRST_DAYS: ['Breastfeeding: the first few days', 'https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/breastfeeding/the-first-few-days/', 'September 2026'],
-  COMBINE: ['How to combine breast and bottle feeding', 'https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/bottle-feeding/combine-breast-and-bottle/', 'March 2023'],
-}
+export const SAFER_SLEEP = 'https://www.nhs.uk/baby/caring-for-a-newborn/sudden-infant-death-syndrome-sids/'
 
-/** [what for, what it is, address] */
-export const studies = [
-  ['Longest stretch', '“Maturation of infant sleep during the first 6 months of life”, Gilchrist and others, 2025. A review of 35 studies, many of them small. Three of its four authors worked for Happiest Baby, a company that sells baby sleep products.', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12075199/'],
-  ['Hours of sleep in 24', '“Normal sleep patterns in infants and children”, Galland and others, 2012. A review of 34 studies.', 'https://pubmed.ncbi.nlm.nih.gov/21784676/'],
-  ['Breastfeeds a day', 'Kent and others, 2006, 71 babies aged 1 to 6 months.', 'https://pubmed.ncbi.nlm.nih.gov/16510619/'],
-  ['Breastfeeds a day', 'The 4 to 13 is given in Kent’s 2015 article.', 'https://www.infantjournal.co.uk/pdf/inf_063_cta.pdf'],
-  ['Safer sleep', 'The Lullaby Trust.', 'https://www.lullabytrust.org.uk/baby-safety/safer-sleep-information/'],
+const { SLEEP, FIRST_DAYS, ENOUGH_MILK, NAPPIES, FORMULA, FORMULA_QUESTIONS } = guideSources
+/** What the figures are from, NHS advice and what was measured in studies: [title, address]. */
+export const typicalSources = [
+  nhsPage(SLEEP),
+  ['Sleep and tiredness (NHS)', 'https://www.nhs.uk/baby/support-and-services/sleep-and-tiredness-after-having-a-baby/'],
+  nhsPage(FIRST_DAYS),
+  ['Combining breast and bottle (NHS)', 'https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/bottle-feeding/combine-breast-and-bottle/'],
+  ...[ENOUGH_MILK, NAPPIES, FORMULA, FORMULA_QUESTIONS].map(nhsPage),
+  ['Longest stretch (Gilchrist, 2025)', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12075199/'],
+  ['Hours of sleep in 24 (Galland, 2012)', 'https://pubmed.ncbi.nlm.nih.gov/21784676/'],
+  ['Breastfeeds a day (Kent, 2006)', 'https://pubmed.ncbi.nlm.nih.gov/16510619/'],
+  ['Breastfeeds a day (Kent, 2015)', 'https://www.infantjournal.co.uk/pdf/inf_063_cta.pdf'],
+  ['Safer sleep (The Lullaby Trust)', 'https://www.lullabytrust.org.uk/baby-safety/safer-sleep-information/'],
 ]

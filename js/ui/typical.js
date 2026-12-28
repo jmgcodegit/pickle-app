@@ -4,11 +4,12 @@ import { icon } from './pictures.js';
 import { choices, pill } from './bits.js';
 import { app, openSheet } from './shell.js';
 import { away, openGuide } from './guide.js';
+import { sourcesRow } from './sources.js';
 import { tracksSleep } from './prefs.js';
-import { clock, dateOf, dayOfLife, guideNotes, guideSources, guideWords } from '../domain.js';
+import { clock, dateOf, dayOfLife, guideNotes, guideWords } from '../domain.js';
 import {
-  AGES, HANDOVER, LONGEST, MORNING, STEP, WHOLE_DAY, ageOn, bigNumbers, exampleDay, exampleNappies, guideOf, halves, herDay, hourLines, longestSleep, nearestAge, nhsPages, nightAt, onNight, shareNight,
-  sharesOf, spread, studies, words,
+  AGES, HANDOVER, LONGEST, MORNING, SAFER_SLEEP, STEP, WHOLE_DAY, ageOn, bigNumbers, exampleDay, exampleNappies, guideOf, halves, herDay, hourLines, longestSleep, nearestAge, nightAt, onNight, shareNight,
+  sharesOf, spread, typicalSources, words,
 } from '../typical.js';
 
 const NIGHT = WHOLE_DAY / 2;
@@ -28,7 +29,7 @@ const count = (number, one, many) => `${number} ${number === 1 ? one : many}`;
 const hours = (minutes) => [Math.floor(minutes / 60) > 0 && count(Math.floor(minutes / 60), 'hour', 'hours'), minutes % 60 > 0 && count(minutes % 60, 'minute', 'minutes')].filter(Boolean).join(' ') || '0 minutes';
 const small = (...text) => h('p', { class: 'muted small' }, ...text);
 const heading = (text) => h('h2', { class: 'title accent' }, text);
-const card = ([title, ...texts], more = null) => h('div', { class: 'card tight', key: title }, h('h3', null, title), texts.map((it) => small(it)), more);
+const card = ([title, ...texts]) => h('div', { class: 'card tight', key: title }, h('h3', null, title), texts.map((it) => small(it)));
 
 /** The row that opens it, for the pages that lead here. */
 export const typicalRow = () => h('button', { class: 'typical-row', key: 'typical', onclick: () => openTypical() }, h('span', null, h('span', { class: 'strong line' }, words.name), h('span', { class: 'muted small line' }, words.about)), icon('chevron-right', 'muted'));
@@ -39,6 +40,7 @@ export function openTypical(page = 'ages') {
   let which = 'LAST_DAY';
   let handover = HANDOVER;
   let swapped = false;
+  const sources = Object.fromEntries(Object.keys(words.pages).map((it) => [it, sourcesRow(typicalSources)]));
 
   const show = (name) => { page = name; sheet.draw(); sheet.dialog.querySelector('.body').scrollTop = 0; };
   const sheet = openSheet(words.name, () => {
@@ -49,9 +51,10 @@ export function openTypical(page = 'ages') {
       h('div', { class: 'body typical', key: page },
         page === 'ages' ? allAges(now, isFirstWeek, (it) => { age = it; show('one'); })
           : page === 'one' ? oneAge(age, now, today, isFirstWeek, which, (it) => { age = it; sheet.draw(); }, (it) => { which = it; sheet.draw(); })
-            : sleep(now, isFirstWeek, handover, swapped, (it) => { handover = it; sheet.draw(); }, () => { swapped = !swapped; sheet.draw(); })),
+            : sleep(now, isFirstWeek, handover, swapped, (it) => { handover = it; sheet.draw(); }, () => { swapped = !swapped; sheet.draw(); }),
+        h('p', { class: 'muted small', key: 'rough' }, guideWords.rough), sources[page]()),
       h('div', { class: 'foot typical-foot' },
-        h('div', { class: 'links' }, h('button', { onclick: () => openGuide(true) }, words.help), h('button', { onclick: openHow }, words.how)),
+        h('div', { class: 'links' }, h('button', { onclick: () => openGuide(true) }, words.help)),
         h('div', { class: 'pages' }, choices(words.name, Object.entries(words.pages), page, show), h('button', { class: 'round', 'aria-label': 'Close', onclick: () => sheet.close() }, icon('x')))),
     ];
   }, { whole: true });
@@ -157,7 +160,7 @@ function sleep(now, isFirstWeek, handover, swapped, onHandover, onSwap) {
         h('div', { 'aria-hidden': 'true', class: 'axis' }, h('span'), h('div', { class: 'track' }, [0, 2, 4, 6, 8].map((it) => put(h('small', null, `${it}h`), { left: share(it, LONGEST_AXIS) }))))),
       small(words.twoWays), small(words.nhsStretch)),
     (now === AGES[0] || dayOfLife(app.log.baby, dateOf(Date.now())) === null) && card(words.noNeed),
-    h('div', { class: 'section', key: 'safer' }, h('p', null, words.safer), away(words.saferLink, nhsPages.SIDS[1])),
+    h('div', { class: 'section', key: 'safer' }, h('p', null, words.safer), away(words.saferLink, SAFER_SLEEP)),
     h('div', { class: 'section', key: 'sharing' }, heading(words.sharing), small(words.sharingAbout),
       h('div', { class: 'turns' }, shareNight(handover).map(({ rest: [from, to], feeds }, i) => {
         const [off, on] = [clock(onNight(from)), clock(onNight(to))];
@@ -171,20 +174,6 @@ function sleep(now, isFirstWeek, handover, swapped, onHandover, onSwap) {
       h('div', { class: 'handover' }, step(-STEP, words.earlier), h('p', { 'aria-live': 'polite' }, h('span', { class: 'muted small' }, words.handover), ' ', h('b', null, clock(onNight(handover)))), step(STEP, words.after)),
       pill(words.swap, onSwap, { icon: 'arrow-left-right' }), small(words.plan)),
     card(words.breastfeeding),
-    card(words.yourselves, away(words.yourselvesLink, nhsPages.TIRED[1])),
+    card(words.yourselves),
   ].flat();
-}
-
-function openHow() {
-  const page = ([title, url, reviewed]) => away(title, url, `Page last reviewed ${reviewed}`);
-  const guides = ['ENOUGH_MILK', 'NAPPIES', 'FORMULA', 'FORMULA_QUESTIONS'].map((it) => guideSources[it]);
-  const sheet = openSheet(words.how, () => [
-    h('div', { class: 'body' }, h('h1', { class: 'large-title' }, words.how),
-      h('div', { class: 'section' }, h('h2', { class: 'title' }, words.measured[0]), words.measured.slice(1).map((it) => h('p', null, it))),
-      h('div', { class: 'stack' }, h('h2', { class: 'title' }, words.nhsPages), small(words.checked), Object.values(nhsPages).map(page), guides.map((it) => page([it.title, it.url, it.reviewed]))),
-      h('div', { class: 'stack' }, h('h2', { class: 'title' }, words.studiesPart), studies.map(([what, about, url]) => away(what, url, about))),
-      h('div', { class: 'stack' }, small(guideWords.licence), away('Open Government Licence v3.0', guideWords.licenceUrl))),
-    h('div', { class: 'foot' }, pill('Close', () => sheet.close(), { icon: 'x' })),
-  ], { whole: true });
-  sheet.dialog.classList.add('legible');
 }

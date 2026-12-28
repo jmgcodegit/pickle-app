@@ -1,0 +1,54 @@
+/* "For the midwife" is paper: white with dark letters whatever colours the app has, large, and legible to someone else at arm's length. */
+dialog.paper, #paper {
+  color-scheme: light; color: var(--text);
+  --background: #fff; --surface: #fff; --high: #f0eaea; --outline: #cfc4c5; --text: #221c22; --muted: #5d535a; --accent: #8c4552; --on-accent: #fff;
+  --feed: #9f505d; --bottle: #8f5a31; --sleep: #5e60a0; --wet: #2f6464; --dirty: #755624; --note: #5f5650; --danger: #a03a32;
+}
+/* The clock and battery above are always white. */
+dialog.paper .sheet { padding-top: 0; border-top: env(safe-area-inset-top) solid #6b4650; }
+dialog.paper .foot { border-top: 1px solid var(--outline); }
+.midwife { gap: 26px !important; } .midwife > * { flex: none; }
+.midwife header, .midwife section { display: flex; flex-direction: column; gap: 6px; }
+.midwife h1 { font-size: 1.76rem; line-height: 1.2; } .midwife h2 { font-size: 1.23rem; line-height: 1.3; } .midwife p { font-size: 1.06rem; } .midwife .small { font-size: .882rem; }
+.midwife .choice { flex: 0 1 auto; padding-inline: 14px; }
+.midwife .big { display: flex; flex-wrap: wrap; gap: 14px 22px; justify-content: space-between; } .midwife .big p > * { display: block; } .midwife .big b { font-size: 2.6rem; line-height: 1.1; }
+.midwife .big .label { display: flex; align-items: center; gap: 5px; font-weight: 600; }
+.midwife dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; padding: 9px 0; border-top: 1px solid var(--outline); } .midwife dt { color: var(--muted); } .midwife dd { font-weight: 600; }
+.midwife .notes > div { display: block; } .midwife .notes dt { font-size: .882rem; } .midwife .notes dd { font-weight: 400; white-space: pre-wrap; overflow-wrap: anywhere; }
+.midwife table { width: 100%; border-collapse: collapse; font-size: min(1.06rem, 5vw); line-height: 1.35; } .midwife th, .midwife td { padding: 8px 0 8px 8px; text-align: right; vertical-align: top; border-top: 1px solid var(--outline); font-weight: 600; }
+.midwife thead th { border: 0; font-size: min(.882rem, 4.1vw); color: var(--muted); vertical-align: bottom; } .midwife tr > :first-child { text-align: left; padding-left: 0; }
+.midwife small { display: block; font-size: min(.765rem, 3.6vw); font-weight: 400; color: var(--muted); }
+.midwife .inline { align-self: flex-start; }
+
+/* Questions, there and in their own list */
+.questions { display: flex; flex-direction: column; } .questions li { list-style: none; border-top: 1px solid var(--outline); padding: 6px 0; } .questions li:first-child { border-top: 0; }
+.asking { display: flex; align-items: flex-start; } .asking .tick { width: 56px; height: 56px; flex: none; display: grid; place-items: center; margin-left: calc((1.7rem - 56px) / 2); }
+.asking .tick span { width: 1.7rem; height: 1.7rem; border: 2px solid var(--muted); border-radius: 8px; display: grid; place-items: center; } .asking .tick[aria-checked='true'] span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.asking .words { flex: 1; min-width: 0; min-height: 56px; padding: 14px 0; text-align: left; font-size: 1.06rem; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; } .is-asked .asking .words > :first-child { color: var(--muted); }
+.unfolded { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 12px; }
+.fold .tick .icon { transform: none; }
+.fold > button { width: 100%; min-height: 56px; }
+.adding-one { display: flex; gap: 8px; align-items: center; } .adding-one .field { flex: 1; min-width: 0; } .adding-one .round { width: 56px; height: 56px; background: var(--accent); color: var(--on-accent); }
+.notice { display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 2px 4px 2px 14px; border-radius: 16px; background: var(--high); } .notice p { flex: 1; min-width: 0; font-weight: 600; font-size: .94rem; line-height: 1.3; }
+.notice.trouble { box-shadow: inset 0 0 0 1px var(--danger); } .notice-place:empty { display: none; }
+.note-kind { align-self: flex-start; flex: none; display: flex; align-items: center; gap: 8px; padding-inline: 16px; }
+.written { white-space: pre-line; } .facts dt .icon { vertical-align: -.15em; }
+
+/* On paper only what #paper holds comes out: js/ui/midwife.js puts it there. */
+#paper { display: none; }
+.for-pen { display: flex; flex-direction: column; gap: 14pt; } .for-pen li { list-style: none; display: flex; gap: 10pt; } .for-pen .box { flex: none; width: 12pt; height: 12pt; margin-top: 2pt; border: 1.5pt solid #221c22; border-radius: 2pt; } .for-pen li > div { flex: 1; }
+.for-pen .rule { height: 26pt; border-bottom: 1px solid #998f94; }
+@media print {
+  @page { margin: 14mm; }
+  html:has(#paper), html:has(#paper) body { position: static; height: auto; overflow: visible; background: #fff; }
+  html:has(#paper) { font: 400 11.5pt/1.4 Atkinson, system-ui, sans-serif; }
+  body:has(#paper) > :not(#paper) { display: none !important; }
+  #paper { display: flex; flex-direction: column; gap: 16pt !important; font-size: 1rem; }
+  #paper h2 { break-after: avoid; } #paper tr, #paper dl > div, #paper li, #paper .big { break-inside: avoid; } #paper thead { display: table-header-group; }
+  #paper .big { justify-content: flex-start; gap: 30pt; } #paper dl > div { padding: 4pt 0; } #paper th, #paper td { padding-block: 4pt; }
+}
+
+/* The Summary's first card, and what else stands there now */
+.card.latest { padding: 8px 20px; gap: 0; } .latest dl > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; padding: 12px 0; } .latest dl > div + div { border-top: 1px solid var(--outline); }
+.card.latest dt { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; font-weight: 500; } .card.latest dd { flex: 1 1 8rem; text-align: right; text-wrap: balance; } .card.latest b { display: block; font-size: 1.3rem; line-height: 1.25; white-space: nowrap; }
+.card.latest > p { padding-bottom: 12px; } .numbers .daily { font-weight: 500; } .sending .pill { padding-inline: 8px; font-weight: 500; } .stack > .pill { flex: none; }

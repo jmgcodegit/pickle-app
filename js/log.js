@@ -1,16 +1,30 @@
 import { fromBase64, toBase64 } from './share/bytes.js'
-import { Left, Session, stayLive, whyNotJoin } from './share/engine.js'
-import { readInvite, sameFamily } from './share/family.js'
-import { inOrder, plainEntry, plainPerson, readEntry, write } from './share/item.js'
+import { Left, Session, stayLive, whyNot, whyNotJoin } from './share/engine.js'
+import { newFamily, readInvite, sameFamily, writeInvite } from './share/family.js'
+import { Missing } from './share/firebase.js'
+import { inOrder, itemText, plainEntry, plainPerson, readEntry, write } from './share/item.js'
 import * as ledger from './share/ledger.js'
 import { isRunning } from './share/settle.js'
+import { Rights } from './rights.js'
 import { NotSaved, Store } from './store.js'
 
 export { NotSaved }
 
+/** This phone may not change that: js/rights.js. Nothing was changed, and nothing is wrong. [entry] is whose it is about, or null for the baby. */
+export class NotAllowed extends Error {
+  constructor(entry = null) {
+    super(entry ? 'Only whoever added this, or a parent, can change it.' : 'Only a parent can change this.')
+    this.entry = entry
+  }
+}
+
 /** Glancing at another app is no reason to hang up. */
 const LINGER = 5_000
 const LOCK = 'pickle-share'
+/** Raise when share/item.js learns to read something new, which this phone passed over until then. 2: roles. 3: brown and pale. */
+const READS = 3
+/** How long the place this phone is leaving may take to say what is new there. */
+const LAST_LOOK = 10_000
 const OFF = { state: 'off', message: null }
 const CONNECTING = { state: 'connecting', message: null }
 
@@ -45,6 +59,8 @@ class Log extends EventTarget {
   #status = OFF
   /** Versions that came from the other phone since the app started. */
   #arrived = new Map()
+  /** What this phone itself did to an entry, by its id: { left: the version since, before: how it was }. A helper may take that back, also with someone else's timer. */
+  #done = new Map()
   /** What waits for something new in the queue. */
   #queue = { version: 0, waiting: new Set() }
   #channel = null
@@ -93,6 +109,26 @@ class Log extends EventTarget {
     return { on: Boolean(this.#family), ...this.#status, waiting: this.#family ? this.#rows.unsent.size : 0 }
   }
 
+  /** What this phone has asked for in the way of reminders (js/push.js), or null if it never did. */
+  get push() {
+    return this.#rows.kept.get('push')?.value ?? null
+  }
+
+  /** What was said about who may do what, for js/rights.js. */
+  get roles() {
+    return this.#rows.kept.get('roles')?.value ?? []
+  }
+
+  /** The ids of those who haven't been seen since this phone moved the log ([move]). */
+  get away() {
+    return Object.keys(this.#rows.kept.get('share')?.value.away ?? {})
+  }
+
+  /** What this phone may do. */
+  get rights() {
+    return Rights.of(this.roles, this.#settings.me || null)
+  }
+
   /** Null, or why nothing can be saved or read at the moment. */
   get trouble() {
     return this.#trouble
@@ -102,7 +138,38 @@ class Log extends EventTarget {
     return { me: '', baby: { name: '', born: null }, ...this.#rows.kept.get('settings')?.value }
   }
 
-  // What changes it. Each resolves once it is safely stored on this phone, and throws NotSaved, whose message is for the person, if it isn't.
+  // What changes it. Each resolves once it is safely stored on this phone, and throws NotSaved, whose message is for the person, if it isn't, or
+  // NotAllowed if it is someone else's.
+
+  /** The first entry that [save] or [remove] would change though this phone may not, or null. For a change in two steps, before either. */
+  refused({ save = [], remove = [] }) {
+    const rights = this.rights
+    if (!rights.isHelper) return null
+    const row = (id) => this.#rows.entries.get(id)?.entry
+    return remove.map(row).find((e) => !rights.mayTurn(e, null)) ?? save.map((e) => row(e.id) && !this.#may(rights, row(e.id), checked(e)) ? row(e.id) : null).find(Boolean) ?? null
+  }
+
+  #may(rights, before, after) {
+    return rights.mayTurn(before, after && { ...after, addedBy: before?.addedBy ?? null }) || this.#takesBack(before, after)
+  }
+
+  /** Whether that is only how it was before this phone changed it. It was allowed to then, and nobody has touched it since. */
+  #takesBack(before, after) {
+    const done = after && this.#done.get(before.id)
+    return done?.left === before.updatedAt && done.before.has(asItWas({ ...after, addedBy: before.addedBy }))
+  }
+
+  /** @throws NotAllowed */
+  async #check(t, before, after) {
+    const rights = await ledger.rights(t)
+    if (!this.#may(rights, before, after)) throw new NotAllowed(before)
+  }
+
+  /** [saved] is what became of [before] just now. */
+  #remember(before, saved) {
+    const done = this.#done.get(before.id)
+    this.#done.set(before.id, { left: saved.updatedAt, before: new Set([...(done?.left === before.updatedAt ? done.before : []), asItWas(before)]) })
+  }
 
   /** Resolves to { saved: [the entry as it was saved], undo }. */
   save(entry) {
@@ -112,13 +179,16 @@ class Log extends EventTarget {
   /** All of them or none. Resolves to { saved, undo }; [undo] goes to the function of that name. */
   async saveAll(entries) {
     const good = entries.map(checked)
-    return this.#write(async (t) => {
+    const { saved, undo } = await this.#write(async (t) => {
       const before = await this.#before(t, good.map((e) => e.id))
+      for (const entry of good) await this.#check(t, before.restore.find((e) => e.id === entry.id) ?? null, entry)
       const saved = []
       for (const entry of good) saved.push(await ledger.save(t, entry))
       await ledger.settleTimers(t)
       return { saved, undo: { ...before, left: new Map(saved.map((e) => [e.id, e.updatedAt])) } }
     })
+    for (const before of undo.restore) this.#remember(before, saved.findLast((e) => e.id === before.id))
+    return { saved, undo }
   }
 
   /**
@@ -126,13 +196,17 @@ class Log extends EventTarget {
    * Resolves to null if it isn't there any more, else as [save] does.
    */
   async change(id, edit) {
-    return this.#write(async (t) => {
+    const done = await this.#write(async (t) => {
       const row = await t.get('entries', id)
       if (!row) return null
-      const saved = await ledger.save(t, checked({ ...edit(row.entry), id }))
+      const next = checked({ ...edit(row.entry), id })
+      await this.#check(t, row.entry, next)
+      const saved = await ledger.save(t, next)
       await ledger.settleTimers(t)
       return { saved: [saved], undo: { restore: [row.entry], remove: [], left: new Map([[id, saved.updatedAt]]) } }
     })
+    if (done) this.#remember(done.undo.restore[0], done.saved[0])
+    return done
   }
 
   /** Resolves to { undo }. */
@@ -140,6 +214,7 @@ class Log extends EventTarget {
     return this.#write(async (t) => {
       const row = await t.get('entries', id)
       if (!row) return { undo: null }
+      await this.#check(t, row.entry, null)
       const { at } = await ledger.remove(t, id)
       return { undo: { restore: [row.entry], remove: [], left: new Map([[id, at]]) } }
     })
@@ -165,6 +240,7 @@ class Log extends EventTarget {
   async setBaby({ name, born }) {
     if (born && !ledger.isDate(born)) throw new NotSaved("That isn't a date, so it wasn't saved.")
     await this.#write(async (t) => {
+      if (!(await ledger.rights(t)).mayManage) throw new NotAllowed()
       const now = await ledger.settings(t)
       const baby = { name: name === undefined ? now.baby.name : (name ?? '').trim(), born: born === undefined ? now.baby.born : born || null }
       await ledger.keep(t, 'settings', { ...now, baby })
@@ -184,17 +260,79 @@ class Log extends EventTarget {
     if ((await t.get('people', me))?.name !== text) await ledger.name(t, me, text)
   }
 
-  // Sharing.
-
-  /** { ok: true } or { ok: false, message }. Only looks at the text; [join] asks the database. */
-  async readInvite(text) {
-    const { message } = await readInvite(text)
-    return message ? { ok: false, message } : { ok: true }
+  /** Asks the Android phone for reminders, or for none. [change] is some of the fields of { push } in share/item.js. */
+  async setPush(change) {
+    await this.#write((t) => ledger.savePush(t, change))
   }
 
-  /** Joins with an invite. What is already on this phone is added to the log. { ok: true } or { ok: false, message }, and nothing has changed. */
+  // Sharing.
+
+  /** { ok: true, helper } or { ok: false, message }. [helper]: whoever joins with it can change only what they add. Only looks at the text; [join] asks the database. */
+  async readInvite(text) {
+    const { message, helper } = await readInvite(text)
+    return message ? { ok: false, message } : { ok: true, helper }
+  }
+
+  /** The text behind the QR code, only for someone who may read everything: it holds the key. [helper]: whoever joins with it can change only what they add. Null while not sharing, and for a helper. */
+  async invite(helper = false) {
+    return this.#family && this.rights.mayManage ? writeInvite(this.#family, helper) : null
+  }
+
+  /** Says what someone ([ids]: all they have had) can do from now on: 'own' or 'everything'. */
+  async allow(ids, can) {
+    await this.#write(async (t) => {
+      if (!(await ledger.rights(t)).mayManage) throw new NotAllowed()
+      if (await t.get('kept', 'share')) await ledger.say(t, ids, can)
+    })
+  }
+
+  /**
+   * Takes the whole log to a new place in the same database, with a new key and so a new [invite]. Whoever isn't given that hears nothing more.
+   * { ok: true } or { ok: false, message }, and then nothing has changed. Cut off at any point, this phone is either still in the old place or
+   * in the new one with everything waiting to be sent.
+   */
+  async move() {
+    const old = this.#family
+    if (!old) return { ok: false, message: "This phone isn't sharing a log." }
+    if (!this.rights.mayManage) return { ok: false, message: 'Only someone who can change everything can do that.' }
+    try {
+      const next = newFamily(old.database)
+      // Whatever the others have added so far comes along, and they get what was waiting here.
+      const here = await Session.of(old, this.#shelf(old), this.#options.database)
+      await here.sync()
+      await (await Session.of(next, null, this.#options.database)).prepare()
+      await here.fetch()
+      await this.#write(async (t) => {
+        const share = (await t.get('kept', 'share'))?.value
+        if (share?.room !== old.room) throw new Left()
+        const [away, roles] = [await ledger.others(t), await ledger.roles(t)]
+        await ledger.begin(t, { joining: false })
+        await ledger.resetRoles(t, roles)
+        await ledger.keep(t, 'share', { ...unread(next), away, moved: Date.now() })
+      })
+      this.#noReminders(here)
+      this.#tend(true)
+      return { ok: true }
+    } catch (e) {
+      if (e instanceof Missing) return { ok: false, message: 'There is no database any more where the log was shared.' }
+      if (e instanceof NotSaved) return { ok: false, message: e.message }
+      try {
+        return { ok: false, message: whyNot(e) }
+      } catch {
+        return { ok: false, message: 'Something went wrong. Try again.' }
+      }
+    }
+  }
+
+  /** In a place this phone has just left, or an Android phone there would go on reminding it of feeds it no longer hears about. As far as that works. */
+  #noReminders(there) {
+    const { push } = this
+    if (push?.on) there.say({ push: { ...push, on: false, updatedAt: Math.max(Date.now(), push.updatedAt + 1) } }, AbortSignal.timeout(LAST_LOOK)).catch(() => {})
+  }
+
+  /** Joins with an invite, also from another shared log. What is already on this phone is added to the log. { ok: true } or { ok: false, message }, and nothing has changed. */
   async join(text, myName) {
-    const { family, message } = await readInvite(text)
+    const { family, helper, message } = await readInvite(text)
     if (message) return { ok: false, message }
     try {
       if (sameFamily(family, this.#family)) {
@@ -202,13 +340,19 @@ class Log extends EventTarget {
       } else {
         const problem = await whyNotJoin(await Session.of(family, null, this.#options.database))
         if (problem) return { ok: false, message: problem }
+        // From one shared log to another: what the first has that isn't here yet comes along, if it can be reached.
+        const old = this.#family && (await Session.of(this.#family, this.#shelf(this.#family), this.#options.database))
+        await old?.fetch(AbortSignal.timeout(LAST_LOOK)).catch(() => {})
         // All at once: cut off in between, the baby's details here would later pass for newer than the other phone's.
         await this.#write(async (t) => {
-          await ledger.begin(t)
+          await ledger.begin(t, { helper })
           await this.#callMe(t, myName)
-          await ledger.keep(t, 'share', { database: family.database, room: family.room, key: toBase64(family.key), log: null, cursor: 0, format: 0 })
+          // Together with the rest: at no moment is this phone in that log without the limit.
+          await ledger.resetRoles(t, helper ? [await ledger.asHelper(t)] : [])
+          await ledger.keep(t, 'share', unread(family))
         })
         askToKeep()
+        if (old) this.#noReminders(old)
       }
       this.#tend(true)
       return { ok: true }
@@ -219,7 +363,11 @@ class Log extends EventTarget {
 
   /** Stops on this phone. Its copy of the log stays. */
   async leave() {
-    await this.#write((t) => t.delete('kept', 'share'))
+    await this.#write(async (t) => {
+      await ledger.stopPush(t)
+      await ledger.resetRoles(t)
+      t.delete('kept', 'share')
+    })
   }
 
   /** The Android app's backup: { name, text } of the file. */
@@ -421,7 +569,8 @@ class Log extends EventTarget {
     const mine = async (t) => {
       const share = (await t.get('kept', 'share'))?.value
       if (share?.room !== family.room || share.key !== toBase64(family.key)) throw new Left()
-      return share
+      // Up to there an older version of the app passed over what it didn't know, so it is all looked through once more.
+      return share.reads === READS ? share : { ...share, cursor: 0, reads: READS }
     }
     return {
       unsent: async () => {
@@ -456,6 +605,12 @@ class Log extends EventTarget {
           await ledger.queueAll(t)
           await ledger.keep(t, 'share', { ...share, log, format, cursor: 0 })
         }),
+      seen: (people, at) =>
+        this.#write(async (t) => {
+          const share = await mine(t)
+          const away = Object.fromEntries(Object.entries(share.away ?? {}).filter(([id]) => !people.includes(id)))
+          await ledger.keep(t, 'share', { ...share, away, moved: at })
+        }),
       changed: (signal) =>
         new Promise((resolve, reject) => {
           const { waiting } = this.#queue
@@ -477,6 +632,12 @@ class Log extends EventTarget {
     }
   }
 }
+
+/** What is kept of a family this phone is about to join or has just made: nothing sent, nothing read. */
+const unread = (family) => ({ database: family.database, room: family.room, key: toBase64(family.key), log: null, cursor: 0, format: 0, reads: READS })
+
+/** For comparing: all but when it was saved. */
+const asItWas = (entry) => itemText({ entry: { ...entry, updatedAt: 0 } })
 
 /** Asks the phone not to clear the log away when it is short of room. */
 function askToKeep() {

@@ -9,11 +9,13 @@
  * @typedef {import('./format.js').Entry} Entry
  * @typedef {{ id: string, fromDays: number, toDays: number, when: 'any'|'day'|'night', needs: string|null, text: string, source: string|null }} Message
  *   Its days are days of life, both included. `source` is the page it was checked against.
- * @typedef {{ id: string, fromDays: number, toDays: number, title: string, text: string[], links: { text: string, url: string }[] }} Part
+ * @typedef {{ id: string, fromDays: number, toDays: number, title: string, text: string[], links: { text: string, url: string }[], sources: { title: string, url: string }[] }} Part
+ *   `links` stand in plain sight, `sources` in the closed row at the end.
  * @typedef {{ day: number|null, night: boolean, turn: number, feeds: number, nightFeed: boolean, wet: number, dirty: number }} Efforts
  * @typedef {{ shown: [string, number][], away: string|null }} Memory What this phone has shown, and in which turn, newest last.
  */
 import { DAY, HOUR, addDays, dateOf, dayOfLife, daysBetween, isFeed, isRunning, momentOf } from './domain.js'
+import { SITTINGS_LOOK_BACK, sittings } from './sittings.js'
 
 /** `toDays` of what is for any age. */
 const ANY_AGE = 9999
@@ -35,7 +37,7 @@ export function effortsOf(entries, born, now) {
   const latest = entries.filter((it) => it.start <= now && it.start > now - DAY)
   const feeds = latest.filter(isFeed)
   return {
-    day, night, turn: (day ?? daysBetween('1970-01-01', today)) * TURNS_A_DAY + Math.floor(hour / (24 / TURNS_A_DAY)), feeds: feeds.length,
+    day, night, turn: (day ?? daysBetween('1970-01-01', today)) * TURNS_A_DAY + Math.floor(hour / (24 / TURNS_A_DAY)), feeds: sittings(entries.filter((it) => it.start <= now && it.start > now - DAY - SITTINGS_LOOK_BACK)).filter((it) => it.start > now - DAY).length,
     // Within the hour, or it would tell someone who is up for the next one to close their eyes.
     nightFeed: night && !feeds.some(isRunning) && feeds.some((it) => it.start >= dusk && (it.end ?? it.start) > now - HOUR),
     wet: latest.filter((it) => it.wet).length, dirty: latest.filter((it) => it.dirty).length,
@@ -190,9 +192,10 @@ export const page = [
       "Things to try: a feed, a clean nappy, holding your baby close, gentle rocking, humming or singing, a walk, a warm bath. What helps one day may not help the next.",
       "A cry is made to be hard to ignore. If it gets under your skin, that's how it works. It doesn't mean you're bad at this.",
     ],
-    links: [
-      { text: "Soothing a crying baby (NHS)", url: "https://www.nhs.uk/baby/caring-for-a-newborn/soothing-a-crying-baby/" },
-      { text: "ICON: crying and how to cope", url: "https://iconcope.org/advice-for/parents/" },
+    links: [],
+    sources: [
+      { title: "Soothing a crying baby (NHS)", url: "https://www.nhs.uk/baby/caring-for-a-newborn/soothing-a-crying-baby/" },
+      { title: "ICON: crying and how to cope", url: "https://iconcope.org/advice-for/parents/" },
     ] },
   { id: "crying-weeks", fromDays: 14, toDays: 62, title: "Crying",
     text: [
@@ -201,10 +204,11 @@ export const page = [
       "Sometimes nothing works. That can happen however well you do it. If your baby can't be comforted and you're worried, don't wait it out: call 111.",
       "Crying for more than 3 hours a day, on 3 or more days a week, may be colic. It's common and usually stops by 3 to 4 months. Ask your health visitor or GP, so they can check for other causes.",
     ],
-    links: [
-      { text: "Soothing a crying baby (NHS)", url: "https://www.nhs.uk/baby/caring-for-a-newborn/soothing-a-crying-baby/" },
-      { text: "ICON: crying and how to cope", url: "https://iconcope.org/advice-for/parents/" },
-      { text: "Colic (NHS)", url: "https://www.nhs.uk/conditions/colic/" },
+    links: [],
+    sources: [
+      { title: "Soothing a crying baby (NHS)", url: "https://www.nhs.uk/baby/caring-for-a-newborn/soothing-a-crying-baby/" },
+      { title: "ICON: crying and how to cope", url: "https://iconcope.org/advice-for/parents/" },
+      { title: "Colic (NHS)", url: "https://www.nhs.uk/conditions/colic/" },
     ] },
   { id: "crying-months", fromDays: 63, toDays: 182, title: "Crying",
     text: [
@@ -212,10 +216,11 @@ export const page = [
       "Things to try: a feed, a clean nappy, holding your baby close, gentle rocking, humming or singing, a walk, a warm bath. What helps one day may not help the next.",
       "Colic usually stops by 3 to 4 months. If your baby still has long spells of crying after 4 months, see your GP. And if the crying worries you at any age, call 111.",
     ],
-    links: [
-      { text: "Soothing a crying baby (NHS)", url: "https://www.nhs.uk/baby/caring-for-a-newborn/soothing-a-crying-baby/" },
-      { text: "ICON: crying and how to cope", url: "https://iconcope.org/advice-for/parents/" },
-      { text: "Colic (NHS)", url: "https://www.nhs.uk/conditions/colic/" },
+    links: [],
+    sources: [
+      { title: "Soothing a crying baby (NHS)", url: "https://www.nhs.uk/baby/caring-for-a-newborn/soothing-a-crying-baby/" },
+      { title: "ICON: crying and how to cope", url: "https://iconcope.org/advice-for/parents/" },
+      { title: "Colic (NHS)", url: "https://www.nhs.uk/conditions/colic/" },
     ] },
   { id: "crying-older", fromDays: 183, toDays: 9999, title: "Crying",
     text: [
@@ -223,9 +228,10 @@ export const page = [
       "Things to try: a feed, a clean nappy, holding your baby close, gentle rocking, humming or singing, a walk, a warm bath. What helps one day may not help the next.",
       "If the crying is new, or different, or worries you, call your GP or 111.",
     ],
-    links: [
-      { text: "Soothing a crying baby (NHS)", url: "https://www.nhs.uk/baby/caring-for-a-newborn/soothing-a-crying-baby/" },
-      { text: "ICON: crying and how to cope", url: "https://iconcope.org/advice-for/parents/" },
+    links: [],
+    sources: [
+      { title: "Soothing a crying baby (NHS)", url: "https://www.nhs.uk/baby/caring-for-a-newborn/soothing-a-crying-baby/" },
+      { title: "ICON: crying and how to cope", url: "https://iconcope.org/advice-for/parents/" },
     ] },
   { id: "crying-too-much", fromDays: 0, toDays: 9999, title: "When the crying gets too much",
     text: [
@@ -237,18 +243,21 @@ export const page = [
     links: [
       { text: "Cry-sis: 0800 448 0737", url: "tel:08004480737" },
       { text: "Call 999", url: "tel:999" },
-    ] },
+    ],
+    sources: [] },
   { id: "crying-get-help", fromDays: 0, toDays: 9999, title: "When crying needs help",
     text: [
       "Trust your instincts. You don't have to be sure, and you don't have to wait until morning.",
       "Call 999 or go to A&E if your baby's cry is weak, high-pitched or never stops, or doesn't sound like their normal cry. Do the same if your baby is hard to wake, floppy, struggling to breathe, or blue, grey, pale or blotchy, or is under 3 months old with a temperature of 38C or higher.",
       "Call 111 if the crying worries you, if your baby can't be comforted, or if they don't want to feed. 111 is there day and night.",
-      "These aren't the only signs. The full list is in the guide, under \"When to get help\".",
+      "These aren't the only signs.",
     ],
     links: [
       { text: "Call 999", url: "tel:999" },
       { text: "Call NHS 111", url: "tel:111" },
-      { text: "When to get urgent medical help for babies and children under 5 (NHS)", url: "https://www.nhs.uk/baby/health/when-to-get-urgent-medical-help-for-babies-and-children-under-5/" },
+    ],
+    sources: [
+      { title: "When to get urgent medical help (NHS)", url: "https://www.nhs.uk/baby/health/when-to-get-urgent-medical-help-for-babies-and-children-under-5/" },
     ] },
   { id: "feeding-early", fromDays: 0, toDays: 41, title: "Feeding",
     text: [
@@ -260,8 +269,10 @@ export const page = [
     links: [
       { text: "National Breastfeeding Helpline: 0300 100 0212", url: "tel:03001000212" },
       { text: "Call NHS 111", url: "tel:111" },
-      { text: "Breastfeeding: the first few days (NHS)", url: "https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/breastfeeding/the-first-few-days/" },
-      { text: "Bottle feeding advice (NHS)", url: "https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/bottle-feeding/advice/" },
+    ],
+    sources: [
+      { title: "Breastfeeding: the first few days (NHS)", url: "https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/breastfeeding/the-first-few-days/" },
+      { title: "Bottle feeding advice (NHS)", url: "https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/bottle-feeding/advice/" },
     ] },
   { id: "feeding-later", fromDays: 42, toDays: 182, title: "Feeding",
     text: [
@@ -272,7 +283,8 @@ export const page = [
     links: [
       { text: "National Breastfeeding Helpline: 0300 100 0212", url: "tel:03001000212" },
       { text: "Call NHS 111", url: "tel:111" },
-    ] },
+    ],
+    sources: [] },
   { id: "feeding-older", fromDays: 183, toDays: 9999, title: "Feeding",
     text: [
       "Solid foods start at around 6 months, next to breast milk or formula. Some days more ends up on the floor than in your baby. It's all new to them.",
@@ -280,7 +292,8 @@ export const page = [
     ],
     links: [
       { text: "Call NHS 111", url: "tel:111" },
-    ] },
+    ],
+    sources: [] },
   { id: "sleep-early", fromDays: 0, toDays: 90, title: "Sleep",
     text: [
       "Babies wake at night, and newborns need to, for their feeds. It isn't something you did wrong.",
@@ -290,8 +303,10 @@ export const page = [
       "If your baby is hard to wake, call 999.",
     ],
     links: [
-      { text: "Helping your baby to sleep (NHS)", url: "https://www.nhs.uk/baby/caring-for-a-newborn/helping-your-baby-to-sleep/" },
       { text: "Safer sleep (NHS)", url: "https://www.nhs.uk/baby/caring-for-a-newborn/sudden-infant-death-syndrome-sids/" },
+    ],
+    sources: [
+      { title: "Helping your baby to sleep (NHS)", url: "https://www.nhs.uk/baby/caring-for-a-newborn/helping-your-baby-to-sleep/" },
     ] },
   { id: "sleep-months", fromDays: 91, toDays: 182, title: "Sleep",
     text: [
@@ -301,8 +316,10 @@ export const page = [
       "For every sleep, day and night: on their back, in their own clear cot or Moses basket, in the same room as you, for at least the first 6 months. If you might doze off, don't sit on a sofa or in an armchair with your baby.",
     ],
     links: [
-      { text: "Helping your baby to sleep (NHS)", url: "https://www.nhs.uk/baby/caring-for-a-newborn/helping-your-baby-to-sleep/" },
       { text: "Safer sleep (NHS)", url: "https://www.nhs.uk/baby/caring-for-a-newborn/sudden-infant-death-syndrome-sids/" },
+    ],
+    sources: [
+      { title: "Helping your baby to sleep (NHS)", url: "https://www.nhs.uk/baby/caring-for-a-newborn/helping-your-baby-to-sleep/" },
     ] },
   { id: "sleep-older", fromDays: 183, toDays: 9999, title: "Sleep",
     text: [
@@ -311,8 +328,10 @@ export const page = [
       "For every sleep, put your baby down on their back, in a clear cot. If you might doze off, don't sit on a sofa or in an armchair with your baby.",
     ],
     links: [
-      { text: "Helping your baby to sleep (NHS)", url: "https://www.nhs.uk/baby/caring-for-a-newborn/helping-your-baby-to-sleep/" },
       { text: "Safer sleep (NHS)", url: "https://www.nhs.uk/baby/caring-for-a-newborn/sudden-infant-death-syndrome-sids/" },
+    ],
+    sources: [
+      { title: "Helping your baby to sleep (NHS)", url: "https://www.nhs.uk/baby/caring-for-a-newborn/helping-your-baby-to-sleep/" },
     ] },
   { id: "feel-first-weeks", fromDays: 0, toDays: 13, title: "How you may feel",
     text: [
@@ -327,7 +346,9 @@ export const page = [
       { text: "Call 999", url: "tel:999" },
       { text: "Call NHS 111", url: "tel:111" },
       { text: "Samaritans: 116 123", url: "tel:116123" },
-      { text: "Postnatal depression (NHS)", url: "https://www.nhs.uk/mental-health/conditions/postnatal-depression/" },
+    ],
+    sources: [
+      { title: "Postnatal depression (NHS)", url: "https://www.nhs.uk/mental-health/conditions/postnatal-depression/" },
     ] },
   { id: "feel-later", fromDays: 14, toDays: 9999, title: "How you may feel",
     text: [
@@ -341,7 +362,9 @@ export const page = [
       { text: "Call 999", url: "tel:999" },
       { text: "Call NHS 111", url: "tel:111" },
       { text: "Samaritans: 116 123", url: "tel:116123" },
-      { text: "Postnatal depression (NHS)", url: "https://www.nhs.uk/mental-health/conditions/postnatal-depression/" },
+    ],
+    sources: [
+      { title: "Postnatal depression (NHS)", url: "https://www.nhs.uk/mental-health/conditions/postnatal-depression/" },
     ] },
   { id: "each-other", fromDays: 0, toDays: 9999, title: "Looking after each other",
     text: [
@@ -352,10 +375,12 @@ export const page = [
       "If you're ever afraid of someone at home, tell your midwife, health visitor or GP. In danger, call 999.",
     ],
     links: [
-      { text: "Relationships after having a baby (NHS)", url: "https://www.nhs.uk/baby/support-and-services/relationships-after-having-a-baby/" },
-      { text: "Sleep and tiredness (NHS)", url: "https://www.nhs.uk/baby/support-and-services/sleep-and-tiredness-after-having-a-baby/" },
       { text: "Home-Start", url: "https://www.home-start.org.uk/" },
       { text: "Call 999", url: "tel:999" },
+    ],
+    sources: [
+      { title: "Relationships after having a baby (NHS)", url: "https://www.nhs.uk/baby/support-and-services/relationships-after-having-a-baby/" },
+      { title: "Sleep and tiredness (NHS)", url: "https://www.nhs.uk/baby/support-and-services/sleep-and-tiredness-after-having-a-baby/" },
     ] },
   { id: "who-to-call-first-weeks", fromDays: 0, toDays: 27, title: "Who to call",
     text: [
@@ -366,7 +391,7 @@ export const page = [
       "Crying or sleepless babies: Cry-sis, 0800 448 0737. Free, every day from 9 am to 10 pm.",
       "Feeding: National Breastfeeding Helpline, 0300 100 0212. Day and night.",
       "Depression or worry around a birth, for mums, dads and partners: PANDAS. Free WhatsApp support, Monday to Friday, 9 am to 5 pm, not on bank holidays. You can also book a free callback.",
-      "Checked in December 2026. Hours can change.",
+      "Hours can change.",
     ],
     links: [
       { text: "Call 999", url: "tel:999" },
@@ -375,7 +400,8 @@ export const page = [
       { text: "Cry-sis: 0800 448 0737", url: "tel:08004480737" },
       { text: "National Breastfeeding Helpline: 0300 100 0212", url: "tel:03001000212" },
       { text: "PANDAS: support and callbacks", url: "https://pandasfoundation.org.uk/our-services/" },
-    ] },
+    ],
+    sources: [] },
   { id: "who-to-call", fromDays: 28, toDays: 9999, title: "Who to call",
     text: [
       "Your baby is ill, or you think so: 111 day and night, or 999 if it's serious.",
@@ -385,7 +411,7 @@ export const page = [
       "Crying or sleepless babies: Cry-sis, 0800 448 0737. Free, every day from 9 am to 10 pm.",
       "Feeding: National Breastfeeding Helpline, 0300 100 0212. Day and night.",
       "Depression or worry around a birth, for mums, dads and partners: PANDAS. Free WhatsApp support, Monday to Friday, 9 am to 5 pm, not on bank holidays. You can also book a free callback.",
-      "Checked in December 2026. Hours can change.",
+      "Hours can change.",
     ],
     links: [
       { text: "Call 999", url: "tel:999" },
@@ -394,6 +420,7 @@ export const page = [
       { text: "Cry-sis: 0800 448 0737", url: "tel:08004480737" },
       { text: "National Breastfeeding Helpline: 0300 100 0212", url: "tel:03001000212" },
       { text: "PANDAS: support and callbacks", url: "https://pandasfoundation.org.uk/our-services/" },
-    ] },
+    ],
+    sources: [] },
 ]
 // </words>

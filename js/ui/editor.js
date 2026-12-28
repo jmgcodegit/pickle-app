@@ -1,14 +1,19 @@
 /** Correcting or adding an entry. As in the Android app (ui/editor/EditorSheet.kt), but times are typed or stepped rather than picked from a dial. */
 import { h } from './dom.js';
 import { icon } from './pictures.js';
-import { action, badge, choices, pill } from './bits.js';
+import { action, badge, choices, pill, stoolChoices } from './bits.js';
 import { tracksSleep } from './prefs.js';
 import { app, carryOut, openSheet, remove } from './shell.js';
 import { markBadge, marks } from './marks.js';
 import { amountFields, milkChoice } from './quick.js';
+import { kindChoice } from './meaning.js';
+import { mayChange, whyNot } from './may.js';
+import { nameOfNote, noteText } from './marked.js';
+import { partOfFeed } from './partof.js';
+import { noteWords, withWords } from '../counting.js';
 import {
-  MINUTE, NOT_YET, SIDES, STOOLS, addDays, changeEntry, clock, dateOf, dayAside, duration, elapsed, endAt, ending, feedingTime, isChanged, isReady, isRunning, isSpan, label,
-  mergeEdit, newEntry, onDate, otherSide, saveEntry, shortDay, startAt, tidied, timeOf, withExtraSegment, withRoomFor, withSegmentLength, withSegmentSide, withTimes, withoutSegment,
+  MINUTE, NOT_YET, SIDES, addDays, changeEntry, clock, dateOf, dayAndTime, dayAside, detail, duration, elapsed, endAt, ending, feedingTime, isChanged, isFeed, isReady, isRunning, isSpan, label,
+  mergeEdit, newEntry, onDate, otherSide, saveEntry, shortDay, startAt, tidied, timeOf, title, withExtraSegment, withRoomFor, withSegmentLength, withSegmentSide, withTimes, withoutSegment,
 } from '../domain.js';
 
 const KINDS = ['BREAST', 'BOTTLE', 'SLEEP', 'NAPPY', 'NOTE'];
@@ -31,6 +36,7 @@ export function openEditor(original, isNew = false) {
   let picking = null;
   let otherDay = false;
   let changingKind = false;
+  let otherColours = false;
   let leaving = false;
 
   const set = (next) => { draft = next; hint = null; leaving = false; sheet.draw(); };
@@ -50,20 +56,35 @@ export function openEditor(original, isNew = false) {
     carryOut(change);
   }
 
+  /** All about an entry that this phone may only read, and why. */
+  const locked = (now) => {
+    const { start, end, note, transcript } = original;
+    const about = original.kind === 'NOTE' ? null : detail(original, now);
+    return [
+      h('div', { class: 'body' }, h('div', { class: 'head' }, badge(original), h('h2', { class: 'title' }, original.kind === 'NOTE' ? nameOfNote(original) : title(original))),
+        h('p', null, dayAndTime(start) + (end ? ` to ${clock(end)}` : isRunning(original) ? ', still going' : '')),
+        about && h('p', null, about), note?.trim() && h('p', { class: 'whole-note' }, noteText(original)),
+        transcript?.trim() && transcript !== note && h('p', { class: 'muted small' }, `Heard “${transcript}”`), h('p', { class: 'muted' }, whyNot(original))),
+      h('div', { class: 'foot' }, pill('Close', () => sheet.close())),
+    ];
+  };
+
   const view = () => {
     const now = Date.now();
+    if (!isNew && !mayChange(original)) return locked(now);
     const mark = marks(app.log).of(original);
     const ready = isReady(draft);
     const note = h('textarea', { class: 'field', rows: draft.kind === 'NOTE' ? 3 : 1, autocapitalize: 'sentences', 'aria-label': 'Note', placeholder: draft.kind === 'NOTE' ? 'Temperature, weight, anything at all' : 'Add a note',
-      value: draft.note ?? '', oninput: (e) => { draft = { ...draft, note: e.target.value }; leaving = false; sheet.draw(); }, key: 'note' });
+      value: noteWords(draft) ?? '', oninput: (e) => { draft = withWords(draft, e.target.value); leaving = false; sheet.draw(); }, key: 'note' });
     return [
       h('div', { class: 'body' },
         h('div', { class: 'head' }, badge(draft), h('h2', { class: 'title' }, isNew ? `Add a ${label(draft.kind).toLowerCase()}` : label(draft.kind))),
         // The words are the point of a note and the amount of a bottle, so those come before the time.
-        draft.kind === 'NOTE' && note,
+        draft.kind === 'NOTE' && [note, kindChoice(draft.note ?? '', (it) => set({ ...draft, note: it }))],
         draft.kind === 'BOTTLE' && [amountFields(draft.amountMl, (amountMl) => set({ ...draft, amountMl })), milkChoice(draft.milk, (milk) => set({ ...draft, milk }))],
         draft.kind === 'NAPPY' && nappyFields(),
         times(now),
+        partOfFeed(draft, now, set),
         draft.kind === 'BREAST' && stretches(now),
         draft.kind !== 'NOTE' && note,
         draft.transcript?.trim() && h('p', { class: 'muted tiny' }, `Heard “${draft.transcript}”`),
@@ -79,7 +100,7 @@ export function openEditor(original, isNew = false) {
 
   const nappyFields = () => h('div', { class: 'stack' },
     choices('What was in it', [['Wet', 'Wet'], ['Dirty', 'Dirty'], ['Mixed', 'Mixed']], draft.wet && draft.dirty ? 'Mixed' : draft.dirty ? 'Dirty' : 'Wet', (it) => set({ ...draft, wet: it !== 'Dirty', dirty: it !== 'Wet' })),
-    draft.dirty && choices('Colour', STOOLS.map((it) => [it, label(it)]), draft.stool, (it) => set({ ...draft, stool: draft.stool === it ? null : it }), { wrap: true }));
+    draft.dirty && stoolChoices(draft.stool, otherColours, (stool) => set({ ...draft, stool }), () => { otherColours = true; sheet.draw(); }));
 
   function times(now) {
     const today = dateOf(now);
@@ -133,13 +154,13 @@ export function openEditor(original, isNew = false) {
     if (kind === original.kind) return original;
     const { id, updatedAt, addedBy, note, transcript, start, end } = draft;
     const fresh = newEntry(app.log.entries.filter((it) => it.id !== id), kind, start, Date.now());
-    const same = { ...fresh, id, updatedAt, addedBy, note: note || fresh.note, transcript };
+    const same = { ...fresh, id, updatedAt, addedBy, note: (isFeed(fresh) ? note : noteWords(draft)) || fresh.note, transcript };
     if (!isSpan(same) || !end) return isSpan(same) ? same : { ...same, start };
     return withTimes(same, { start, end }, Date.now());
   }
 
-  const sheet = openSheet(isNew ? `Add a ${label(original.kind).toLowerCase()}` : `Edit ${label(original.kind).toLowerCase()}`, view, {
-    onAway: () => { if (leaving || !(isNew ? isReady(draft) && draft !== original : isChanged(original, draft) || draft.kind !== original.kind)) return true; leaving = true; return false; },
+  const sheet = openSheet(isNew ? `Add a ${label(original.kind).toLowerCase()}` : !mayChange(original) ? label(original.kind) : `Edit ${label(original.kind).toLowerCase()}`, view, {
+    onAway: () => { if (leaving || !isNew && !mayChange(original) || !(isNew ? isReady(draft) && draft !== original : isChanged(original, draft) || draft.kind !== original.kind)) return true; leaving = true; return false; },
   });
 }
 

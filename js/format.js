@@ -6,12 +6,14 @@
  * @typedef {'BREAST'|'BOTTLE'|'SLEEP'|'NAPPY'|'NOTE'} Kind
  * @typedef {'LEFT'|'RIGHT'} Side
  * @typedef {'COLOSTRUM'|'EXPRESSED'|'FORMULA'} Milk
- * @typedef {'MECONIUM'|'TRANSITIONAL'|'YELLOW'|'GREEN'} Stool
+ * @typedef {'MECONIUM'|'TRANSITIONAL'|'YELLOW'|'GREEN'|'BROWN'|'PALE'} Stool
  * @typedef {{ side: Side, start: number, end: number|null }} Segment
  * @typedef {{ id: string, kind: Kind, start: number, end: number|null, segments: Segment[], amountMl: number|null, milk: Milk|null, wet: boolean,
  *   dirty: boolean, stool: Stool|null, note: string|null, transcript: string|null, updatedAt: number, addedBy: string|null }} Entry
  * @typedef {{ name: string, born: string|null }} Baby
  */
+
+import { noteWords } from './counting.js'
 
 export const MINUTE = 60_000
 export const HOUR = 60 * MINUTE
@@ -22,12 +24,15 @@ export const AHEAD = 5 * MINUTE
 /** In the order buttons show them. */
 export const SIDES = /** @type {Side[]} */ (['LEFT', 'RIGHT'])
 export const MILKS = /** @type {Milk[]} */ (['COLOSTRUM', 'EXPRESSED', 'FORMULA'])
-export const STOOLS = /** @type {Stool[]} */ (['MECONIUM', 'TRANSITIONAL', 'YELLOW', 'GREEN'])
+export const STOOLS = /** @type {Stool[]} */ (['MECONIUM', 'TRANSITIONAL', 'YELLOW', 'GREEN', 'BROWN', 'PALE'])
+/** Behind "Other". */
+export const isRareStool = (/** @type {Stool|null} */ stool) => stool === 'PALE'
 
 const LABELS = {
   LEFT: 'Left', RIGHT: 'Right',
   COLOSTRUM: 'Colostrum', EXPRESSED: 'Expressed milk', FORMULA: 'Formula',
   MECONIUM: 'Meconium', TRANSITIONAL: 'Transitional', YELLOW: 'Yellow', GREEN: 'Green',
+  BROWN: 'Brown', PALE: 'Pale or white',
   BREAST: 'Breastfeed', BOTTLE: 'Bottle', SLEEP: 'Sleep', NAPPY: 'Nappy', NOTE: 'Note',
 }
 
@@ -212,7 +217,7 @@ export function detail(e, now) {
 /** The whole entry in one sentence, for screen readers. `by` is the name of who added it, if that needs saying. @param {Entry} e @param {number} now @param {string|null} [by] */
 export function spoken(e, now, by = null) {
   const time = !isSpan(e) ? `at ${clock(e.start)}` : isRunning(e) ? `since ${clock(e.start)}, still running` : `${clock(e.start)} to ${clock(e.end)}`
-  return [`${title(e)} ${time}`, detail(e, now), isBlank(e.note) ? null : e.note, by && `added by ${by}`].filter(Boolean).join(', ')
+  return [`${title(e)} ${time}`, detail(e, now), isBlank(noteWords(e)) ? null : noteWords(e), by && `added by ${by}`].filter(Boolean).join(', ')
 }
 
 /** For the confirmation strip: "30 ml formula", "Mixed nappy", "Breastfeed". */

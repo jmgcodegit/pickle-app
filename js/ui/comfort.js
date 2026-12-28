@@ -4,6 +4,7 @@ import { elephant, icon } from './pictures.js';
 import { pill } from './bits.js';
 import { app, openSheet, refresh } from './shell.js';
 import { away, openGuide } from './guide.js';
+import { sourcesRow } from './sources.js';
 import { effortsOf, isAway, kindWord, messages, noMemory, pageFor, pageTitle, puttingAway, remembering, said } from '../comfort.js';
 import { MINUTE, dateOf, dayOfLife } from '../domain.js';
 
@@ -78,14 +79,17 @@ function fit() {
 const isCall = (url) => !url.startsWith('https:');
 
 export function openComfort() {
+  const parts = () => pageFor(dayOfLife(app.log.baby, dateOf(Date.now())));
+  const sources = sourcesRow(() => parts().flatMap((it) => it.sources.map(({ title, url }) => [title, url])));
   const sheet = openSheet(pageTitle, () => [
     h('div', { class: 'body comfort' },
       h('div', { class: 'top' }, h('h1', { class: 'large-title' }, pageTitle), elephant('feeding')),
-      pageFor(dayOfLife(app.log.baby, dateOf(Date.now()))).map((part) => h('section', { class: 'card', key: part.id }, h('h2', { class: 'title' }, part.title),
+      parts().map((part) => h('section', { class: 'card', key: part.id }, h('h2', { class: 'title' }, part.title),
         part.text.map((it) => h('p', null, it)),
         part.links.some((it) => isCall(it.url)) && h('div', { class: 'stack' }, part.links.filter((it) => isCall(it.url)).map((it) => h('a', { class: 'pill', href: it.url }, phone(), it.text))),
         part.links.some((it) => !isCall(it.url)) && h('div', null, part.links.filter((it) => !isCall(it.url)).map((it) => away(it.text, it.url))),
-        part.id === 'crying-get-help' && pill('When to get help', () => openGuide(true))))),
+        part.id === 'crying-get-help' && pill('When to get help', () => openGuide(true)))),
+      sources()),
     h('div', { class: 'foot' }, h('div', { class: 'row' }, pill('Close', () => sheet.close(), { icon: 'x' }), pill('When to get help', () => openGuide(true)))),
   ], { whole: true });
   // It has numbers to call: they have to be legible in Ember too.

@@ -2,11 +2,13 @@
 import { h } from './dom.js';
 import { shapeOf } from './pictures.js';
 import { DAY, HOUR, capital, clockHourName, elapsed, isFeed, isSpan } from '../format.js';
+import { SITTINGS_LOOK_BACK, sittings } from '../sittings.js';
 
 const TOP = 17;
 const BAND = 24;
 const WIDTH = 396; // As if drawn on her phone; other screens only stretch it a little.
 
+/** To count whole feeds, [entries] have to go back SITTINGS_LOOK_BACK further than [from]. */
 export function ribbon(entries, from, to, now, onOpen = null) {
   const x = (at) => ((Math.min(Math.max(at, from), to) - from) / (to - from)) * WIDTH;
   const end = (it) => (it.kind === 'BOTTLE' ? it.start : it.start + elapsed(it, now));
@@ -29,7 +31,7 @@ export function ribbon(entries, from, to, now, onOpen = null) {
   for (let at = new Date(from).setMinutes(0, 0, 0); at < to; at += HOUR) if (at >= from && new Date(at).getHours() % 6 === 0) hours.push(at);
   const line = (at, top, bottom, name) => h('line', { class: name, x1: x(at), x2: x(at), y1: top, y2: bottom });
 
-  return h(onOpen ? 'button' : 'div', { class: 'ribbon', onclick: onOpen, role: onOpen ? null : 'img', 'aria-label': inWords(shown, from, to, now) + (onOpen ? '. Open the timeline' : ''), key: 'ribbon' },
+  return h(onOpen ? 'button' : 'div', { class: 'ribbon', onclick: onOpen, role: onOpen ? null : 'img', 'aria-label': inWords(shown, entries, from, to, now) + (onOpen ? '. Open the timeline' : ''), key: 'ribbon' },
     h('svg', { viewBox: `0 0 ${WIDTH} 48`, preserveAspectRatio: 'none', 'aria-hidden': 'true' },
       h('rect', { class: 'band', x: 0, y: TOP, width: WIDTH, height: BAND, rx: 6 }),
       hours.map((at) => line(at, TOP, TOP + BAND, 'hour')),
@@ -46,10 +48,10 @@ export function ribbon(entries, from, to, now, onOpen = null) {
     })));
 }
 
-function inWords(shown, from, to, now) {
+function inWords(shown, entries, from, to, now) {
   const count = (list, one, many) => list.length && `${list.length} ${list.length === 1 ? one : many}`;
   const of = (kind) => shown.filter((it) => it.kind === kind);
-  const what = [count(shown.filter((it) => isFeed(it) && it.start >= from), 'feed', 'feeds'), count(of('SLEEP'), 'sleep', 'sleeps'), count(of('NAPPY'), 'nappy', 'nappies'), count(of('NOTE'), 'note', 'notes')].filter(Boolean);
+  const what = [count(sittings(entries.filter((it) => it.start >= from - SITTINGS_LOOK_BACK)).filter((it) => it.start >= from && it.start < to), 'feed', 'feeds'), count(of('SLEEP'), 'sleep', 'sleeps'), count(of('NAPPY'), 'nappy', 'nappies'), count(of('NOTE'), 'note', 'notes')].filter(Boolean);
   const when = to - now < 60_000 && to >= now && to - from <= DAY + 1 ? 'Last 24 hours' : capital(`${clockHourName(from)} to ${clockHourName(to)}`);
   return `${when}: ${what.join(', ') || 'nothing logged'}`;
 }

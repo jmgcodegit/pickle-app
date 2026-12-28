@@ -4,11 +4,16 @@ import { icon } from './pictures.js';
 import { pictureOf } from './bits.js';
 import { app } from './shell.js';
 import { markBadge } from './marks.js';
+import { spokenEntry } from './marked.js';
+import { briefNote } from './meaning.js';
 import { openEditor } from './editor.js';
 import { openEntry } from './note.js';
 import { tracksSleep } from './prefs.js';
+import { mayChange } from './may.js';
+import { layoutFeeds } from '../feedlane.js';
+import { spokenWhole, totalOf } from '../sittings.js';
 import {
-  HOUR, MINUTE, SIDES, clock, clockDigits, duration, elapsed, feedingTime, hourMarks, isRunning, isSpan, label, laneOf, lastSide, layoutLane, nappyName, newEntry, spoken,
+  HOUR, MINUTE, SIDES, clock, clockDigits, duration, elapsed, feedingTime, hourMarks, isRunning, isSpan, label, laneOf, lastSide, layoutLane, nappyName, newEntry,
 } from '../domain.js';
 
 const TALL = 80; // Points for an hour.
@@ -27,7 +32,7 @@ const hourName = (at) => { const hour = new Date(at).getHours(); return `${hour 
 /** Lane names, in the part that stays at the top. */
 export const laneNames = () => h('div', { class: `lanes names${wide()}`, 'aria-hidden': 'true' }, h('span'), lanes().map(([, name, picture, tint]) => h('span', null, icon(picture, tint, 'tiny'), name)));
 
-export function grid(rows, window, now, who) {
+export function grid(rows, feeds, window, now, who) {
   const { from, to } = window;
   const here = now >= from && now < to ? down(now - from) : null;
   const hours = hourMarks(from, to);
@@ -35,10 +40,22 @@ export function grid(rows, window, now, who) {
     h('div', { class: 'gutter', 'aria-hidden': 'true' }, hours.map((at) => (here === null || Math.abs(down(at - from) - here) > 16) && put(h('span', { key: at }, hourName(at)), { top: px(down(at - from)) })),
       here !== null && put(h('b', { key: 'now' }, clockDigits(now)), { top: px(here) })),
     lanes().map(([lane, name, , , kind]) => h('div', { class: 'lane', key: lane, role: 'group', 'aria-label': name, onclick: (event) => add(event, kind, window) },
-      layoutLane(rows.filter((it) => laneOf(it.kind) === lane), window, now, (LEAST / TALL) * HOUR).map((it) => block(it, from, now, who)))),
+      lane === 'FEED' ? feedLane(feeds, window, now, who) : layoutLane(rows.filter((it) => laneOf(it.kind) === lane), window, now, (LEAST / TALL) * HOUR).map((it) => block(it, from, now, who)))),
     h('div', { class: 'rules', 'aria-hidden': 'true' }, hours.map((at) => put(h('i', { key: at }), { top: px(down(at - from)) })), here !== null && put(h('i', { class: 'present', key: 'now' }), { top: px(here) }))),
   { height: px(down(to - from) + 24) });
 }
+
+/** The parts of one feed each have their block, below one another, tied together by an outline with their total. It is heard once, before its parts. */
+function feedLane(feeds, window, now, who) {
+  const { placed, ties } = layoutFeeds(feeds, window, now, (LEAST / TALL) * HOUR, ((line() + 4) / TALL) * HOUR);
+  return placed.flatMap((it) => {
+    const begins = ties.findIndex((tie) => tie.whole.parts.includes(it.entry));
+    return [begins >= 0 && tied(...ties.splice(begins, 1), now), block(it, window.from, now, who)];
+  });
+}
+
+const tied = ({ whole, top, bottom, header, column, columns }, now) => put(h('div', { class: 'tie', key: `tie ${whole.first.id}`, role: 'img', 'aria-label': spokenWhole(whole, now) },
+  put(h('span', null, totalOf(whole, now)), { height: px(down(header)) })), { top: px(down(top)), height: px(down(bottom - top) + 2), left: `${(column / columns) * 100}%`, width: `calc(${100 / columns}% - 1px)` });
 
 /** A tap where nothing is offers to add something at that time. Nothing is saved until she says so. */
 function add(event, kind, { from, to }) {
@@ -83,35 +100,35 @@ function words(entry, now) {
     }
     case 'BOTTLE': { const what = entry.amountMl ? `${entry.amountMl} ml` : 'Bottle'; return [[`${clockDigits(entry.start)} · ${what}`, what], clock(entry.start), what]; }
     case 'NAPPY': return [[entry.stool && `${nappyName(entry)} · ${label(entry.stool).toLowerCase()}`, entry.stool && label(entry.stool), nappyName(entry)].filter(Boolean), clock(entry.start), entry.stool ? label(entry.stool) : nappyName(entry)];
-    default: return [entry.note?.trim() || 'Note', null];
+    default: return [briefNote(entry) || 'Note', null];
   }
 }
 
-function block({ entry, top, bottom, column, columns, clippedStart, clippedEnd }, from, now, who) {
+function block({ entry, top, bottom, column, columns, clippedStart, clippedEnd, lowered = 0, tied: isTied = false }, from, now, who) {
   const tall = down(bottom - top);
   const mark = who.of(entry);
   const roomy = tall >= 62;
   const marked = mark && (roomy || (entry.kind === 'NAPPY' && !(entry.wet && entry.dirty))) && columns === 1;
   const [says, second, short] = words(entry, now);
   // The longest that fits, as on Android. With a line of its own for the time, the first needn't repeat it.
-  const room = laneWidth(laneOf(entry.kind)) / columns - (entry.kind === 'BREAST' ? 41 : 33) - (entry.wet && entry.dirty ? 17 : 0) - (marked && !roomy ? 22 : 0);
+  const room = laneWidth(laneOf(entry.kind)) / columns - (entry.kind === 'BREAST' ? 41 : 33) - (entry.wet && entry.dirty ? 17 : 0) - (marked && !roomy ? 22 : 0) - (isTied ? 6 : 0);
   const first = roomy && short ? short : Array.isArray(says) ? says.find((it) => widthOf(it) <= room) ?? says.at(-1) : says;
   const [picture, tint] = pictureOf(entry);
   // Whole lines of a note, or the last would be cut through.
   const lines = entry.kind === 'NOTE' ? String(Math.max(1, Math.floor((tall - 8) / line()))) : '';
-  const name = ['block', `is-${entry.kind === 'BOTTLE' ? 'bottle' : entry.dirty ? 'dirty' : tint}`, isRunning(entry) && 'running', clippedStart && 'cut-top', clippedEnd && 'cut-bottom', roomy && 'roomy'].filter(Boolean).join(' ');
+  const name = ['block', `is-${entry.kind === 'BOTTLE' ? 'bottle' : entry.dirty ? 'dirty' : entry.kind === 'NOTE' ? 'note' : tint}`, isRunning(entry) && 'running', clippedStart && 'cut-top', clippedEnd && 'cut-bottom', roomy && 'roomy'].filter(Boolean).join(' ');
   // Left runs down the left edge, right down the right one, true to the hours. A gap is a pause.
   const sides = entry.kind === 'BREAST' ? entry.segments.map((it, i) => {
-    const share = (at) => Math.min(Math.max((at - from - top) / (bottom - top), 0), 1) * 100;
+    const share = (at) => Math.min(Math.max((at - from - top + lowered) / (bottom - top), 0), 1) * 100;
     const starts = Math.min(share(it.start), 82);
-    return (it.end ?? now) > from + top && put(h('i', { class: `side ${it.side === 'LEFT' ? 'left' : 'right'}`, key: i }), { top: `${starts}%`, height: `${Math.max(share(it.end ?? now) - starts, 14)}%` });
+    return (it.end ?? now) > from + top - lowered && put(h('i', { class: `side ${it.side === 'LEFT' ? 'left' : 'right'}`, key: i }), { top: `${starts}%`, height: `${Math.max(share(it.end ?? now) - starts, 14)}%` });
   }) : [];
-  return put(h('button', { class: name, key: entry.id, 'aria-label': `${spoken(entry, now, mark?.name)}. Edit`, onclick: () => openEntry(entry) },
+  return put(h('button', { class: name, key: entry.id, 'aria-label': `${spokenEntry(entry, now, mark?.name)}. ${mayChange(entry) ? 'Edit' : 'Open'}`, onclick: () => openEntry(entry) },
     sides,
     h('span', { class: entry.kind === 'NAPPY' ? 'pictures solid' : 'pictures' }, entry.wet && entry.dirty && icon('droplet', 'wet', 'tiny'), icon(picture, tint, 'tiny')),
     h('span', { class: 'words' }, put(h('b', null, first), { webkitLineClamp: lines }), roomy && second && h('span', null, second)),
     marked && markBadge(mark, false)),
-  { top: px(down(top) + 1), height: px(tall - 2), left: `${(column / columns) * 100}%`, width: `calc(${100 / columns}% - 3px)` });
+  { top: px(down(top) + 1), height: px(tall - 2), left: isTied ? `calc(${(column / columns) * 100}% + 3px)` : `${(column / columns) * 100}%`, width: `calc(${100 / columns}% - ${isTied ? 9 : 3}px)` });
 }
 
 /** Where to look first: a little before now, or the day's first entry. */

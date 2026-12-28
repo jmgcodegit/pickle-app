@@ -22,7 +22,7 @@ const newbornSleep = {
 const firstWeek = {
   age: 'First week',
   feeds: {
-    full: 'Very often. Breastfed babies may feed every 1 to 3 hours in the first few days. As a very rough guide, they should have at least 8 to 12 feeds every 24 hours. On formula, expect small feeds, little and often, whenever your baby seems hungry.',
+    full: 'Very often. Breastfed babies may feed every 1 to 3 hours in the first few days. As a very rough guide, breastfed babies should have at least 8 to 12 feeds every 24 hours. On formula, expect small feeds, little and often, whenever your baby seems hungry.',
     short: 'Breastfed: at least 8 to 12 feeds every 24 hours. On formula: small feeds, little and often.',
   },
   wet: {
@@ -131,7 +131,7 @@ export const guideNotes = (guide, day) => guide !== firstWeek ? [] : [
   "This app calls the day of birth day 0. Others may count it as day 1, so if you're between two days, go by the earlier one.",
 ]
 
-/** Word for word from the NHS page guideSources.URGENT, complete and in its order, and credited as that. Add nothing to it. */
+/** Word for word from the NHS page guideSources.URGENT, complete and in its order. Add nothing to it. */
 export const callAmbulanceIf = [
   'has swollen lips, tongue or throat with difficulty swallowing or talking',
   'is breathing very fast or has difficulty breathing – they may make grunting noises or suck in their tummy when they breathe',
@@ -170,35 +170,34 @@ export const talkToSomeoneIf = [
 
 /** In the order to list them. */
 export const guideSources = {
-  FIRST_DAYS: { title: 'Breastfeeding: the first few days', reviewed: 'September 2026', url: 'https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/breastfeeding/the-first-few-days/' },
-  ENOUGH_MILK: { title: 'Breastfeeding: is my baby getting enough milk?', reviewed: 'April 2026', url: 'https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/breastfeeding-problems/enough-milk/' },
-  FORMULA: { title: 'Bottle feeding advice', reviewed: 'April 2024', url: 'https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/bottle-feeding/advice/' },
-  FORMULA_QUESTIONS: { title: 'Formula milk: common questions', reviewed: 'September 2023', url: 'https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/bottle-feeding/formula-milk-questions/' },
-  NAPPIES: { title: "How to change your baby's nappy", reviewed: 'August 2024', url: 'https://www.nhs.uk/baby/caring-for-a-newborn/how-to-change-your-babys-nappy/' },
-  SLEEP: { title: 'Helping your baby to sleep', reviewed: 'January 2025', url: 'https://www.nhs.uk/baby/caring-for-a-newborn/helping-your-baby-to-sleep/' },
-  SOLIDS: { title: "Your baby's first solid foods", reviewed: 'February 2026', url: 'https://www.nhs.uk/baby/weaning-and-feeding/babys-first-solid-foods/' },
-  URGENT: { title: 'When to get urgent medical help for babies and children under 5', reviewed: 'August 2026', url: 'https://www.nhs.uk/baby/health/when-to-get-urgent-medical-help-for-babies-and-children-under-5/' },
-  JAUNDICE: { title: 'Jaundice in babies', reviewed: 'March 2026', url: 'https://www.nhs.uk/conditions/jaundice-in-babies/' },
-  REFLUX: { title: 'Reflux in babies', reviewed: 'June 2025', url: 'https://www.nhs.uk/conditions/reflux-in-babies/' },
-  DEHYDRATION: { title: 'Dehydration', reviewed: 'May 2026', url: 'https://www.nhs.uk/conditions/dehydration/' },
-  VOMITING: { title: 'Diarrhoea and vomiting', reviewed: 'December 2023', url: 'https://www.nhs.uk/symptoms/diarrhoea-and-vomiting/' },
-  FEVER: { title: 'High temperature (fever) in children', reviewed: 'January 2024', url: 'https://www.nhs.uk/symptoms/fever-in-children/' },
+  FIRST_DAYS: { title: 'Breastfeeding: the first few days', url: 'https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/breastfeeding/the-first-few-days/' },
+  ENOUGH_MILK: { title: 'Is my baby getting enough milk?', url: 'https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/breastfeeding-problems/enough-milk/' },
+  FORMULA: { title: 'Bottle feeding advice', url: 'https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/bottle-feeding/advice/' },
+  FORMULA_QUESTIONS: { title: 'Formula milk: common questions', url: 'https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/bottle-feeding/formula-milk-questions/' },
+  NAPPIES: { title: "How to change your baby's nappy", url: 'https://www.nhs.uk/baby/caring-for-a-newborn/how-to-change-your-babys-nappy/' },
+  SLEEP: { title: 'Helping your baby to sleep', url: 'https://www.nhs.uk/baby/caring-for-a-newborn/helping-your-baby-to-sleep/' },
+  SOLIDS: { title: "Your baby's first solid foods", url: 'https://www.nhs.uk/baby/weaning-and-feeding/babys-first-solid-foods/' },
+  URGENT: { title: 'When to get urgent medical help', url: 'https://www.nhs.uk/baby/health/when-to-get-urgent-medical-help-for-babies-and-children-under-5/' },
+  JAUNDICE: { title: 'Jaundice in babies', url: 'https://www.nhs.uk/conditions/jaundice-in-babies/' },
+  REFLUX: { title: 'Reflux in babies', url: 'https://www.nhs.uk/conditions/reflux-in-babies/' },
+  DEHYDRATION: { title: 'Dehydration', url: 'https://www.nhs.uk/conditions/dehydration/' },
+  VOMITING: { title: 'Diarrhoea and vomiting', url: 'https://www.nhs.uk/symptoms/diarrhoea-and-vomiting/' },
+  FEVER: { title: 'High temperature (fever) in children', url: 'https://www.nhs.uk/symptoms/fever-in-children/' },
 }
 
-/** The sentences around the lists on Android's page, for the same places. The helpline is 0300 100 0212; the credit links to guideSources.URGENT. */
+/** For a Sources row, by the same name wherever it is listed. */
+export const nhsPage = ({ title, url }) => [`${title} (NHS)`, url]
+
+/** The sentences around the lists on Android's page, for the same places. The helpline is 0300 100 0212. */
 export const guideWords = {
   rough: 'A rough guide only, not medical advice. If your baby came early or has been unwell, go by what your own midwife or doctor told you.',
   instincts: "Trust your instincts. If your baby is unwell and you think something is seriously wrong, get medical help straight away. You don't need a number in this app to be worried.",
   ambulance: 'Call 999 or go to A&E if your baby',
-  credit: 'Information from the NHS website, as at 25/12/26',
   alsoAmbulance: 'Also call 999 if your baby',
   urgent: 'Call NHS 111, or ask for an urgent GP or midwife appointment, if your baby',
   worried: "Or call 111 if you're worried about any symptom or don't know what to do.",
   talk: 'Talk to your midwife, health visitor or GP if',
   helpline: 'The National Breastfeeding Helpline is open 24 hours a day, every day. They can help with mixed feeding too.',
-  checked: 'We checked this guide against these pages in December 2026. They may have changed since, so tap one for the latest.',
-  licence: 'Contains public sector information licensed under the Open Government Licence v3.0. This app is not made, checked or endorsed by the NHS.',
   /** Under the heading in the summary, after "First week". */
   everyBaby: 'A rough guide only. Every baby is different.',
-  licenceUrl: 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/',
 }

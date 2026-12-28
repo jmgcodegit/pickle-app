@@ -1,0 +1,38 @@
+/* One feed in parts, and what goes with it: on the timeline, in the list and in the editor. The colours are the ones of css/app.css. */
+.keep > .mark + .mark { margin-left: 4px; }
+.tie { position: absolute; margin-left: 1px; border-radius: 10px; background: color-mix(in srgb, var(--feed) 10%, transparent); border: 1.5px solid color-mix(in srgb, var(--feed) 75%, transparent); pointer-events: none; container-type: inline-size; }
+.tie span { display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; font-weight: 600; font-size: min(1em, 12.5cqi); line-height: 1; }
+
+.list .whole-feed { margin: 6px 0; padding: 4px 0; border-radius: 16px; background: var(--surface); position: relative; }
+.list .whole-feed::after { content: ''; position: absolute; left: 11px; top: 4.1rem; bottom: 12px; width: 3px; border-radius: 1.5px; background: var(--feed); }
+.whole-of-it { padding: 8px 12px 4px; } .whole-of-it b { display: block; font-size: 1.06rem; line-height: 1.35; }
+.whole-feed .entry { padding-left: 24px; } .whole-feed .entry .when { width: 4.3rem; }
+
+.part-of { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 20px; background: var(--background); } .part-of > div { padding: 0 4px; } .part-of .pill { min-height: 52px; }
+
+.milk h3, .weights h3 { font-size: 1rem; } .milk .all-of-it b { display: block; font-size: 2.35rem; line-height: 1.15; } .milk .all-of-it span { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+.kinds li { list-style: none; display: flex; align-items: center; gap: 8px; } .kinds .icon { color: var(--bottle); } .milk .about .fold-row { min-height: 48px; }
+.band-bar .keys { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .882rem; margin-bottom: 8px; } .band-bar .keys span { display: flex; align-items: center; gap: 6px; }
+.band-bar .keys i { width: 12px; height: 12px; border-radius: 4px; background: color-mix(in srgb, var(--muted) 45%, transparent); } .band-bar .keys .had { background: var(--bottle); }
+.band-bar .scale { position: relative; height: 40px; } .band-bar .scale i { position: absolute; }
+.scale .track { inset: 13px 0; border-radius: 4px; background: var(--high); } .scale .band { inset-block: 0; border-radius: 4px; background: color-mix(in srgb, var(--muted) 30%, transparent); }
+.scale .had { left: 0; top: 13px; bottom: 13px; border-radius: 0 4px 4px 0; background: var(--bottle); }
+/* Over the bar in the colour behind it, or it would be lost there. */
+.scale .edge { top: 0; bottom: 0; width: 1.5px; margin-left: -.75px; background: var(--muted); } .scale .edge.middle { background: repeating-linear-gradient(var(--muted) 0 4px, transparent 4px 7px); }
+.scale .edge.over::after { content: ''; position: absolute; left: 0; right: 0; top: 13px; bottom: 13px; background: var(--surface); }
+.band-bar .under { position: relative; height: 2.75rem; margin-top: 4px; } .band-bar .under span { position: absolute; text-align: center; white-space: nowrap; color: var(--muted); font-size: .882rem; line-height: 1.3; }
+.band-bar .under b { display: block; color: var(--text); font-size: 1rem; line-height: 1.35; }
+
+.slot .space { position: relative; } .slot .space .bar { position: relative; z-index: 1; } .slot .space .band, .slot .level { position: absolute; left: 0; right: 0; }
+.slot .space .band { background: color-mix(in srgb, var(--muted) 24%, transparent); } .slot .level { height: 0; border-top: 1px solid var(--muted); } .slot .level.over, .slot .level.cut { z-index: 2; }
+.slot .level.cut { border-color: var(--surface); left: max(1px, 50% - 12px); right: max(1px, 50% - 12px); } .slot .level.alone { border-top: 1.5px dashed var(--muted); } .slot .level.alone.cut { border-top-color: var(--surface); }
+.chart .trend { color: var(--text); } .guide-key { display: flex; align-items: center; gap: 8px; } .guide-key i { flex: none; width: 18px; border-top: 1.5px dashed var(--muted); }
+.guide-key .band { height: 11px; border: 1px solid var(--muted); border-inline: 0; background: color-mix(in srgb, var(--muted) 24%, transparent); }
+
+.weighed { display: block; position: relative; } .weighed svg { display: block; width: 100%; overflow: visible; } .weighed .floor { stroke: var(--outline); } .weighed .born { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.weighed .way { fill: none; stroke: var(--wet); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .weighed circle { fill: var(--wet); stroke: var(--surface); stroke-width: 2; } .weighed circle.chosen { fill: var(--text); }
+.weighed text { fill: var(--muted); font-size: .706rem; } .weighed text.chosen { fill: var(--text); font-weight: 600; }
+.typed { min-height: 1.3rem; padding: 0 4px; }
+.setting-row { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 60px; padding: 6px 4px; text-align: left; } .setting-row > span { flex: 1; min-width: 0; }
+
+.asked { display: flex; flex-direction: column; gap: 4px; } .asked li { list-style: none; } .asked li + li { padding-top: 4px; border-top: 1px solid var(--outline); }

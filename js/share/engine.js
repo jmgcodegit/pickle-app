@@ -19,8 +19,11 @@ const PAGE = 200
 const MOST_AT_ONCE = 100
 const MOST_TEXT = 500_000
 
-export const GONE = "The shared log in this invite isn't there any more. Ask for a new invite from the other parent's phone."
-const NEWER_APP = 'The other phone has a newer version of the app. Close this one completely and open it again, so that it gets the new one too.'
+/** So late after it was made, something that arrives may only have been brought along. */
+const AT_ONCE = 120_000
+
+export const GONE = "The shared log in this invite isn't there any more. Ask for a new invite."
+const NEWER_APP = 'Another phone has a newer version of the app. Close this one completely and open it again, so that it gets the new one too.'
 
 export const sleep = (millis, signal) =>
   new Promise((resolve, reject) => {
@@ -43,8 +46,8 @@ export const sleep = (millis, signal) =>
  * looked, then sends what is waiting. Both may be repeated or cut off at any point, and done by two tabs at once: an item is only ticked
  * off once the database has it, and the place this phone has read up to is saved together with what came before it.
  *
- * [shelf] is this phone's side: unsent(), markSent(items), receive(items, upTo) -> whether it got further than before, memory() -> { log, cursor, format }, startOver(log), and
- * changed(signal), which resolves when something in the queue has changed since the last time. All but the last throw [Left] once this
+ * [shelf] is this phone's side: unsent(), markSent(items), receive(items, upTo) -> whether it got further than before, memory() -> { log, cursor, format, away, moved },
+ * startOver(log), seen(people, at), and changed(signal), which resolves when something in the queue has changed since the last time. All but the last throw [Left] once this
  * phone has another family or none.
  */
 export class Session {
@@ -84,6 +87,29 @@ export class Session {
     })
   }
 
+  /** Only fetches, for a phone about to go elsewhere. */
+  fetch(signal) {
+    return this.#alone(async () => {
+      if ((await this.#shelf.memory()).log) await this.#pull(signal)
+    })
+  }
+
+  /** A last word in a place this phone has left. */
+  async say(item, signal) {
+    await this.#database.put([await this.#lock(item)], signal)
+  }
+
+  /** Creates the log, and makes sure that the database's rules do their part. @throws Refused if they don't. */
+  async prepare() {
+    await this.startLog(undefined, 2)
+    await this.#database.since(0, 1)
+    const stale = await this.startLog(undefined, 1).then(() => true, (e) => {
+      if (!(e instanceof Refused)) throw e
+      return false
+    })
+    if (stale) throw new Refused()
+  }
+
   /** Goes on until the line drops. [onNews] is called for each sign of life, the first time once everything is up to date. */
   async listen(signal, onNews) {
     const both = new AbortController()
@@ -108,7 +134,8 @@ export class Session {
   async #hearing(signal, onNews) {
     for await (const { kept, unclear } of this.#database.listen(await this.#from(), signal)) {
       // Emptied, or changed in a way the app never does: start again from the beginning of a sync.
-      if (unclear) throw new Unreachable()
+      // Nothing at all may mean the same: then it was emptied just before we began to listen.
+      if (unclear || (!kept.length && !(await this.#database.get(this.#first, signal)))) throw new Unreachable()
       await this.#alone(() => this.#take(kept))
       onNews()
     }
@@ -198,7 +225,25 @@ export class Session {
     if (!page.length) return
     const items = (await Promise.all(page.map(async (kept) => ({ place: kept.place, item: await this.#read(kept) })))).filter((f) => f.item)
     if (await this.#shelf.receive(items.map((f) => f.item), ordered ? latest(page) : 0)) this.progress++
+    await this.#lookWhoCame(page, items)
     for (const { place, item } of items) this.#there.set(place, item)
+  }
+
+  /**
+   * After a move: whoever joins says their name once more. Older versions don't, so someone who has just added something is here as well. Not if it
+   * took long to arrive or began before the last one joined: then it may only have been brought along from the old place.
+   */
+  async #lookWhoCame(page, items) {
+    const { away = {}, moved = 0 } = await this.#shelf.memory()
+    if (!Object.keys(away).length) return
+    const arrived = new Map(page.map((kept) => [kept.place, kept.time]))
+    // What this phone sent itself comes back too, and may be by someone whose clock is fast.
+    const fresh = items.filter(({ place, item }) => !this.#there.has(place) || itemText(this.#there.get(place)) !== itemText(item))
+    const joined = fresh.filter(({ item }) => item.person && item.person.updatedAt > (away[item.person.id] ?? Infinity))
+    const since = Math.max(moved, ...joined.map(({ place }) => arrived.get(place)))
+    const adding = fresh.filter(({ place, item }) => item.entry && item.entry.start > since && arrived.get(place) - item.entry.updatedAt < AT_ONCE)
+    const seen = [...joined.map(({ item }) => item.person.id), ...adding.map(({ item }) => item.entry.addedBy)].filter((id) => id in away)
+    if (seen.length) await this.#shelf.seen(seen, since)
   }
 
   async #read(kept) {
@@ -325,16 +370,20 @@ export async function stayLive(session, signal, tell, firstWait = FIRST_WAIT) {
   }
 }
 
+/** For the person. @throws what isn't about the database */
+export function whyNot(e) {
+  if (e instanceof Unreachable) return "Couldn't reach the database. Check that this phone is online, then try again."
+  if (e instanceof Trouble) return e.message
+  throw e
+}
+
 /** Null if the invite's log is there and opens with its key, else what is wrong. */
 export async function whyNotJoin(session) {
   try {
     const log = await session.findLog()
     if (log === null) return GONE
-    return log ? null : "That invite doesn't fit this shared log. Ask for a new one from the other parent's phone."
+    return log ? null : "That invite doesn't fit this shared log. Ask for a new one."
   } catch (e) {
-    if (e instanceof Unreachable) return "Couldn't reach the database. Check that this phone is online, then try again."
-    if (e instanceof Missing) return GONE
-    if (e instanceof Trouble) return e.message
-    throw e
+    return e instanceof Missing ? GONE : whyNot(e)
   }
 }

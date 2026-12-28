@@ -10,7 +10,7 @@
 .typical h1 small { font-size: .7em; font-weight: 400; }
 .typical .choice { padding-inline: 6px; }
 /* The way in, from the guide and the Summary. */
-.typical-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 20px; border-radius: 24px; background: var(--high); text-align: left; } .typical-row > span { flex: 1; min-width: 0; }
+.typical-row { flex: none; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 20px; border-radius: 24px; background: var(--high); text-align: left; } .typical-row > span { flex: 1; min-width: 0; }
 
 /* Under the thumb: the three screens, and always the way to help. */
 .typical-foot { background: var(--surface); gap: 4px !important; padding-top: 2px !important; } .links { display: flex; justify-content: space-between; gap: 8px; }

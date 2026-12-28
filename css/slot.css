@@ -1,0 +1,22 @@
+/* What the first screen says unasked: "worth a call", and what's new since they last looked. As slim as a kind word. */
+.aside { display: flex; align-items: center; margin-top: -4px; border-radius: 20px; background: var(--surface); }
+.now > header + .aside { margin-top: 10px; }
+.aside[hidden] { display: none; }
+.aside:not([hidden]):not([style]) + .middle { padding-top: 4px; }
+.aside .words { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 4px 0 4px 14px; text-align: left; font-size: .882rem; line-height: 1.3; }
+.aside .words > span { flex: 1; min-width: 0; text-wrap: pretty; } .aside b { display: block; }
+.aside .more { display: block; color: var(--muted); font-size: .8rem; line-height: 1.25; }
+.is-accent { color: var(--accent); } .is-overdue { color: var(--overdue); }
+.aside.call:not(.asks) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--overdue) 45%, transparent); }
+/* In place of another line it is as tall as that was, unless there's room to spare. */
+.aside.call[style] { flex: none; align-items: stretch; margin-top: 0; overflow: hidden; } .aside.call[style] .words { min-height: 0; padding-block: 3px; line-height: 1.2; } .aside.call[style] .round { height: auto; }
+.aside.call.less .more { display: none; } .aside.call.less .words { font-size: min(.94rem, 17px); line-height: 1.15; } .aside.call.less b { font-size: inherit; }
+
+.calling .card { gap: 6px; } .calling .source { display: flex; align-items: center; min-height: 48px; font-size: .882rem; line-height: 1.3; }
+.told { display: flex; flex-direction: column; gap: 4px; } .told > div { display: flex; gap: 14px; padding: 9px 16px; border-radius: 8px; background: var(--surface); } .told .icon { margin-top: 2px; }
+.told > div:first-child { border-top-left-radius: 24px; border-top-right-radius: 24px; } .told > div:last-child { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; }
+.told > div > div { flex: 1; min-width: 0; } .told dt { color: var(--muted); font-size: .882rem; line-height: 1.35; } .told dd { line-height: 1.4; overflow-wrap: anywhere; } .told b { font-size: 1.12rem; margin-right: 6px; }
+.told dd::first-letter { text-transform: uppercase; } .told.notes dd { white-space: pre-wrap; }
+.aside .quote { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .calling .whole-words { white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 600; }
+.told.lines { gap: 0; padding: 6px 16px; border-radius: 24px; background: var(--surface); } .told.lines > div { padding: 7px 0; background: none; border-radius: 0; align-items: baseline; } .told.lines > div + div { border-top: 1px solid var(--outline); }
+.told.lines dt { flex: none; min-width: 4.4rem; } .told.lines dd { flex: 1; min-width: 0; font-weight: 500; } .told.lines dd::first-letter { text-transform: uppercase; }

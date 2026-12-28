@@ -22,7 +22,7 @@ export const installPage = (onHere) => [
     step('Tap ', key(menu()), ' beside the web address, then ', h('b', null, 'Share'), '.', h('span', { class: 'muted small line' }, 'If you can see ', key(shareBox()), ' at the bottom, tap that instead.')),
     step('Scroll down and tap ', h('b', null, 'Add to Home Screen'), '.', h('span', { class: 'muted small line' }, 'Not there? Tap Edit Actions at the very bottom of the list, and add it.')),
     step('Leave ', h('b', null, 'Open as Web App'), ' switched on, and tap ', h('b', null, 'Add'), '.'),
-    step('Open Pickle from the Home Screen. ', h('span', { class: 'muted' }, 'If your partner sent you an invite, that’s where to paste it, or to scan the code.'))),
+    step('Open Pickle from the Home Screen. ', h('span', { class: 'muted' }, 'If you were sent an invite, that’s where to paste it, or to scan the code.'))),
   isPhone && h('p', { class: 'muted small centred' }, 'No Share button? This may have opened inside another app. Open the link in Safari.'),
   h('div', { class: 'foot' }, h('a', { class: 'pill', href: './?pretend' }, 'Have a look round first'),
     pill(isPhone ? 'Use it here in the browser instead' : 'Use it in this browser', onHere, { quiet: true }),

@@ -36,13 +36,34 @@ function numbered(numbers, picked, highest, edge) {
   return new Set(shown);
 }
 
+/** What the dashed line or the band in a chart is. */
+export const guideKey = (words, isBand = false) => h('p', { class: 'guide-key muted small' }, h('i', { class: isBand ? 'band' : null }), h('span', null, words));
+
+/**
+ * What the guidance says for the day of a bar, as { low, high } or null: a band behind the bars with its edges over them, or a single dashed line. On a bar a line would be lost, so
+ * there it is cut out of it.
+ */
+function level(it, bar, share) {
+  if (!it) return [];
+  const put = (name, style) => { const node = h('i', { class: name }); Object.assign(node.style, style); return node; };
+  const isBand = it.high !== null;
+  return [
+    isBand && put('band', { bottom: share(it.low), height: `calc(${share(it.high)} - ${share(it.low)})` }),
+    ...[it.low, ...(isBand ? [it.high] : [])].flatMap((value) => [put(`level${isBand ? '' : ' alone'}${bar.isOpen ? ' over' : ''}`, { bottom: share(value) }), !bar.isOpen && bar.value > value && put(`level cut${isBand ? '' : ' alone'}`, { bottom: share(value) })]),
+  ].filter(Boolean);
+}
+
 /**
  * [bars] are [{ key, value: number|null, words, tick, said, isOpen }]: a null has nothing to show, an open one is not over yet. Each says its number if there is room.
+ * `level` of a bar is what the guidance says for its day. [below] are more lines under the chart.
  * [reading] stands beside the title: [which, how much] of the [picked] one. [onPick] is given an index.
  */
-export function barChart({ id, title, picture, tint, bars, reading, picked, onPick, about }) {
-  const most = Math.max(...bars.map((it) => it.value ?? 0));
-  const highest = most > 0 ? bars.findIndex((it) => it.value === most) : -1;
+export function barChart({ id, title, picture, tint, bars, reading, picked, onPick, about, below = null }) {
+  const top = Math.max(...bars.map((it) => it.value ?? 0));
+  // What the guide says has to fit in as well.
+  const most = Math.max(top, ...bars.map((it) => it.level?.high ?? it.level?.low ?? 0));
+  const share = (value) => `${most ? (value / most) * 100 : 0}%`;
+  const highest = top > 0 ? bars.findIndex((it) => it.value === top) : -1;
   const numbers = bars.map((it) => (it.value === null || it.value === undefined ? null : brief(it.words)));
   /** Near an edge a word grows inwards. */
   const edge = (i) => (bars.length < 10 ? '' : i < bars.length * 0.12 ? ' first' : i >= bars.length * 0.88 ? ' last' : '');
@@ -63,9 +84,9 @@ export function barChart({ id, title, picture, tint, bars, reading, picked, onPi
       } },
     bars.map((it, i) => {
       const bar = h('i', { class: `bar${it.isOpen ? ' open' : ''}` });
-      bar.style.height = it.value === null ? '0' : it.value ? `max(4px, ${(it.value / most) * 100}%)` : '2px';
+      bar.style.height = it.value === null ? '0' : it.value ? `max(4px, ${share(it.value)})` : '2px';
       return h('span', { class: `slot${picked === i ? ' picked' : ''}`, role: 'img', 'aria-label': it.said, key: it.key },
         h('span', { class: `word number${edge(i)}`, 'aria-hidden': 'true' }, shown.has(i) && h('span', null, numbers[i])),
-        h('span', { class: 'space' }, bar), h('span', { class: `word${edge(i)}`, 'aria-hidden': 'true' }, it.tick && h('span', null, it.tick)));
-    })));
+        h('span', { class: 'space' }, level(it.level, it, share), bar), h('span', { class: `word${edge(i)}`, 'aria-hidden': 'true' }, it.tick && h('span', null, it.tick)));
+    })), below);
 }

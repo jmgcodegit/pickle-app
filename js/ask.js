@@ -2,6 +2,8 @@
 import {
   HOUR, MINUTE, SIDES, addDays, age, clock, dateOf, dayAndTime, dayName, dayWindow, daysBetween, duration, elapsed, feedingTime, isRunning, label, ml, nappyName, summarise,
 } from './domain.js'
+import { noteWords, withWords } from './counting.js'
+import { sittings } from './sittings.js'
 import { finerPoints, firstAverages, moreAverages, records } from './stats.js'
 
 export const ASK_DAYS = [3, 7, 14, 30]
@@ -12,6 +14,7 @@ const USUAL_QUESTION = 'What stands out in this log, and what should I ask our m
 const PLEASE = 'Please answer in plain English for a tired parent in the UK. Use only this log and well-known guidance, such as the NHS\'s. ' +
   'Some things may not have been logged, so don\'t take gaps as facts. Say what you\'re unsure of and what else you\'d need to know. ' +
   'Don\'t diagnose. If anything here needs a midwife, NHS 111 or 999, say so first.'
+const PARTS = 'A feed in parts, with breaks of up to 30 minutes, counts as one feed'
 const THE_BABY = 'the baby'
 const NOTHING = 'Nothing logged'
 const KINDS = ['BREAST', 'BOTTLE', 'SLEEP', 'NAPPY', 'NOTE']
@@ -68,10 +71,10 @@ function inWords(e, now) {
   }
 }
 
-const isEmpty = (s) => s.feeds + s.nappies + s.notes.length + s.sleeps === 0 && s.sleepMillis === 0
+const isEmpty = (s) => s.feeds + s.breastParts + s.bottleParts + s.nappies + s.notes.length + s.sleeps === 0 && s.sleepMillis === 0
 
 const oneLine = (s, gap, sleep) => isEmpty(s) ? NOTHING.toLowerCase() : [
-  s.feeds === 1 ? '1 feed' : `${s.feeds} feeds`, gap !== null && `${duration(gap)} apart on average`, s.breastfeeds > 0 && `breast ${duration(s.breastMillis)}`, s.bottleMl > 0 && `bottles ${ml(s.bottleMl)}`,
+  s.feeds === 1 ? '1 feed' : `${s.feeds} feeds`, gap !== null && `${duration(gap)} apart on average`, s.breastParts > 0 && `breast ${duration(s.breastMillis)}`, s.bottleMl > 0 && `bottles ${ml(s.bottleMl)}`,
   s.bottlesWithoutAmount > 0 && `${s.bottlesWithoutAmount} ${s.bottlesWithoutAmount === 1 ? 'bottle' : 'bottles'} with no amount`, `${s.wet} wet`, `${s.dirty} dirty`, sleep && `sleep ${duration(s.sleepMillis)}`,
 ].filter(Boolean).join(', ')
 
@@ -100,7 +103,7 @@ export function askText(entries, { now, baby, sleep, question = '', days = 7, no
   const log = records(entries, now)
   const span = `DAYS_${days}`
   const told = entries.filter((e) => e.start <= now && (sleep || e.kind !== 'SLEEP'))
-    .map((e) => notes && e.note?.trim() ? e : e.kind === 'NOTE' ? null : { ...e, note: null }).filter(Boolean)
+    .map((e) => notes && noteWords(e)?.trim() ? e : e.kind === 'NOTE' ? null : withWords(e, null)).filter(Boolean)
     .sort((a, b) => a.start - b.start || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   const day = (at) => dayName(dateOf(at))
   const moment = (at) => `${day(at)} ${clock(at)}`
@@ -127,20 +130,23 @@ export function askText(entries, { now, baby, sleep, question = '', days = 7, no
   const top = [
     `I'm a parent, and this is from our baby log. My question: ${say(question, 1_000) || USUAL_QUESTION}`,
     PLEASE,
-    `Baby: ${(name && cut(called, 100)) || THE_BABY}, ${age(baby, today)?.toLowerCase() ?? 'age not given'}\nWritten: ${dayAndTime(now)}`,
+    `Baby: ${(name && cut(called, 100)) || THE_BABY}, ${age(baby, today)?.toLowerCase() ?? 'age not given'}\nWritten: ${dayAndTime(now)}\n${PARTS}`,
     `LAST 24 HOURS\n${numbers('LAST_DAY').join('\n')}`,
     `LAST ${days} DAYS${since === null ? '' : ` (the log begins ${dayAndTime(since)})`}\n${numbers(span).join('\n')}`,
     `DAY BY DAY (midnight to midnight; the first and last day are part days)\n${daily.join('\n')}`,
   ].join('\n\n')
 
+  const wholes = new Map(sittings(told).filter((it) => it.isInParts).flatMap((it) => it.parts.slice(1).map((e) => [e.id, it.start])))
   const recent = told.filter((e) => e.start > now - 48 * HOUR)
-  const older = told.filter((e) => e.start <= now - 48 * HOUR && e.note && e.start >= moments.from)
+  const older = told.filter((e) => e.start <= now - 48 * HOUR && noteWords(e) != null && e.start >= moments.from)
   const every = { heading: 'EVERY ENTRY, LAST 48 HOURS (oldest first)', lines: recent.map((e) => {
-    const note = e.note && say(e.note, 3_000)
-    return `${moment(e.start)}: ${e.kind === 'NOTE' ? `Note: ${note}` : inWords(e, now) + (note ? `. Note: ${note}` : '')}`
+    const words = noteWords(e)
+    const note = words != null ? say(words, 3_000) : null
+    const same = wholes.has(e.id) ? `, same feed as ${clock(wholes.get(e.id))}` : ''
+    return `${moment(e.start)}: ${e.kind === 'NOTE' ? `Note: ${note}` : inWords(e, now) + same + (note !== null ? `. Note: ${note}` : '')}`
   }) }
   if (!every.lines.length) every.lines = [NOTHING]
-  const old = { heading: `NOTES, LAST ${days} DAYS`, lines: older.map((e) => `${moment(e.start)}${e.kind === 'NOTE' ? '' : `, ${lower(e.kind)}`}: ${say(e.note, 300)}`) }
+  const old = { heading: `NOTES, LAST ${days} DAYS`, lines: older.map((e) => `${moment(e.start)}${e.kind === 'NOTE' ? '' : `, ${lower(e.kind)}`}: ${say(noteWords(e), 300)}`) }
   const parts = [every, old].filter((it) => it.lines.length)
   let over = top.length + parts.reduce((sum, it) => sum + lengthOf(it) + 2, 0) - LONGEST_ASK
   for (const part of [old, every]) over -= shorten(part, over)

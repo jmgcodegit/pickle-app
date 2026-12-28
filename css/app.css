@@ -100,6 +100,7 @@ nav .say .icon { width: 28px; height: 28px; }
 .wrap { display: flex; flex-wrap: wrap; gap: 8px; }
 .card { background: var(--surface); border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
 .choice { min-height: 52px; padding: 6px 10px; border-radius: 16px; background: var(--high); font-size: .882rem; line-height: 1.2; text-align: center; flex: 1 1 auto; }
+.choice .with-icon { display: inline-flex; align-items: center; gap: 6px; } .choice[aria-checked='true'] .icon { color: inherit; }
 .choice[aria-checked='true'], .choice[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .round { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 50%; }
 .link { min-height: 48px; display: inline-flex; align-items: center; gap: 6px; padding-right: 8px; color: var(--muted); font-size: .882rem; text-align: left; align-self: flex-start; }
@@ -159,6 +160,7 @@ nav .say .icon { width: 28px; height: 28px; }
   color: color-mix(in srgb, var(--text) 80%, transparent); vertical-align: middle; }
 .mark.t0 { background: color-mix(in srgb, var(--ear) 26%, transparent); } .mark.t1 { background: color-mix(in srgb, var(--elephant) 26%, transparent); }
 .mark.t2 { background: color-mix(in srgb, var(--wet) 26%, transparent); } .mark.t3 { background: color-mix(in srgb, var(--bottle) 26%, transparent); }
+.mark.ringed { border: 1px solid; } .mark.ringed.t0 { border-color: var(--ear); } .mark.ringed.t1 { border-color: var(--elephant); } .mark.ringed.t2 { border-color: var(--wet); } .mark.ringed.t3 { border-color: var(--bottle); }
 .entry .mark { margin-top: 4px; }
 
 .day { position: sticky; top: 0; z-index: 5; background: var(--background); padding: 10px 16px 8px; margin-inline: -16px; }
@@ -207,10 +209,11 @@ label.labelled { display: flex; flex-direction: column; gap: 6px; } label.labell
 .numbers span { display: flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 500; }
 .facts { display: flex; flex-direction: column; gap: 12px; } .facts dt { color: var(--muted); font-size: .882rem; }
 .fact { display: flex; gap: 14px; } .fact > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-.fold { background: var(--surface); border-radius: 24px; overflow: hidden; flex: none; } .fold > button { width: 100%; min-height: 56px; padding: 14px 20px; display: flex; align-items: center; gap: 16px; text-align: left; } .fold > button > span { flex: 1; }
-.fold > div { padding: 0 20px 20px; display: flex; flex-direction: column; gap: 16px; } .fold .icon.turned { transform: rotate(-90deg); } .fold .icon { transform: rotate(90deg); }
+.fold { background: var(--surface); border-radius: 24px; overflow: hidden; flex: none; } .fold-row { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 16px; text-align: left; } .fold-row > span { flex: 1; min-width: 0; } .fold > .fold-row { padding: 14px 20px; }
+.fold > div { padding: 0 20px 20px; display: flex; flex-direction: column; gap: 16px; } .fold-row .icon { transform: rotate(90deg); } .fold-row .icon.turned { transform: rotate(-90deg); }
+.usual .stack .pill { width: 100%; } .sources { flex: none; color: var(--muted); font-size: .882rem; } .sources .away { min-height: 48px; padding: 4px 0; color: var(--muted); }
 .reasons { display: flex; flex-direction: column; gap: 8px; padding-left: 1.1em; } .reasons li::marker { color: var(--muted); }
-.away { display: flex; align-items: center; gap: 16px; min-height: 56px; padding: 6px 0; color: var(--text); text-decoration: none; } .away > span { flex: 1; } .away small { display: block; }
+.away { display: flex; align-items: center; gap: 16px; min-height: 56px; padding: 6px 0; color: var(--text); text-decoration: none; } .away > span { flex: 1; }
 
 .group { display: flex; flex-direction: column; gap: 12px; padding-bottom: 14px; } .group > h2 { color: var(--accent); font-size: 1rem; }
 .state { display: flex; gap: 12px; align-items: flex-start; } .state .icon { margin-top: 1px; }
@@ -270,3 +273,4 @@ label.labelled { display: flex; flex-direction: column; gap: 6px; } label.labell
 
 /* A note to read, and to copy from. */
 .whole-note { font-size: 1.375rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.written { display: flex; align-items: center; gap: .5rem; }

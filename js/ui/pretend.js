@@ -11,6 +11,13 @@ class PretendLog extends EventTarget {
     this.people = new Map([['mum', { id: 'mum', name: 'Mum' }], ['dad', { id: 'dad', name: 'Dad' }]]);
     this.me = { id: 'mum', name: 'Mum' };
     this.baby = { name: 'Pickle', born: addDays(dateOf(Date.now()), -day) };
+    this.roles = [];
+    // Grandma's phone, who can change only what she adds.
+    if (query.has('helper')) {
+      this.me = { id: 'gran', name: 'Grandma' };
+      this.people.set('gran', this.me);
+      this.roles = [{ person: 'gran', can: 'own', by: 'mum', updatedAt: 1 }];
+    }
     this.state = query.get('state') ?? 'live';
     this.#waiting = Number(query.get('waiting') ?? 0);
     this.trouble = query.get('trouble');
@@ -30,8 +37,8 @@ class PretendLog extends EventTarget {
   }
   async remove(id) { this.#rows.delete(id); this.#tell(); }
   async setBaby(baby) { Object.assign(this.baby, baby); this.#tell(); }
-  async setMyName(name) { this.me = { id: 'mum', name }; this.people.set('mum', this.me); this.#tell(); }
-  async readInvite(text) { return /PICKLE\d+:.+\./.test(text) ? { ok: true } : { ok: false, message: 'That isn’t an invite from Pickle Tracker. Scan or copy the one the other parent’s app shows.' }; }
+  async setMyName(name) { this.me = { id: this.me.id ?? 'mum', name }; this.people.set(this.me.id, this.me); this.#tell(); }
+  async readInvite(text) { return /PICKLE\d+:.+\./.test(text) ? { ok: true, helper: /PICKLE2:/.test(text) } : { ok: false, message: 'That isn’t an invite from Pickle Tracker. Scan or copy the one the other parent’s app shows.' }; }
   async join(text, name) {
     const read = await this.readInvite(text);
     if (!read.ok) return read;
@@ -42,6 +49,10 @@ class PretendLog extends EventTarget {
     this.#tell();
     return { ok: true };
   }
+  /** Nobody can join with it: there is nothing there. */
+  async invite(helper = false) { return this.me.id === 'gran' ? null : `PICKLE${helper ? 2 : 1}:${'MADEUP'.repeat(26)}.`; }
+  async allow(ids, can) { this.roles = [...this.roles.filter((it) => !ids.includes(it.person)), ...ids.map((person) => ({ person, can, by: this.me.id, updatedAt: Date.now() }))]; this.#tell(); }
+  async move() { this.away = [...this.people.keys()].filter((id) => id !== this.me.id); this.#tell(); return { ok: true }; }
   async leave() { this.state = 'off'; this.#tell(); }
   async backup() { return { name: 'pickle-made-up.json', text: JSON.stringify({ entries: this.entries }, null, 1) }; }
 }

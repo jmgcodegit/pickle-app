@@ -1,0 +1,6 @@
+/* What a note is about: js/ui/meaning.js. */
+.is-accent { color: var(--accent); }
+.symbols { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.9rem, 1fr)); gap: 8px; }
+.choice.symbol { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px 2px; min-height: 60px; font-size: .765rem; }
+.banner .line-below { display: block; font-weight: 400; font-size: .882rem; color: var(--muted); white-space: pre-line; }
+.banner .row .pill { min-height: 52px; flex: 1 1 0; } .banner .row .pill:not(.main) { background: color-mix(in srgb, var(--text) 9%, transparent); }

@@ -8,13 +8,14 @@ import { ribbon } from './ribbon.js';
 import { openBottle, openNote } from './quick.js';
 import { gapMinutes } from './gap.js';
 import { openGuide } from './guide.js';
-import { kindCard } from './comfort.js';
+import { slot } from './slot.js';
 import { seen, tracksSleep } from './prefs.js';
 import { sharingSign } from './sharing.js';
 import {
   ASK_FEED_AFTER, ASK_SLEEP_AFTER, DAY, HOUR, MINUTE, SIDES, age, babyName, clock, dateOf, dayName, describeFeed, duration, elapsed, feedingTime, guideFor, guideQuestion,
-  isPaused, label, lastFeed, lastSide, nextFeed, sinceLastFeed, stopwatch, suggestedSide, withEnd,
+  isPaused, label, lastSide, lastWhole, nextFeed, sinceLastFeed, stopwatch, suggestedSide, withEnd,
 } from '../domain.js';
+import { SITTINGS_LOOK_BACK, wholeInWords } from '../sittings.js';
 
 /** When "Still going" was tapped, by entry: ask again only after as long again. */
 const askAgain = new Map();
@@ -25,17 +26,19 @@ function view() {
   const { log } = app;
   const present = Date.now();
   const { feed, sleep } = log.running;
-  const last = lastFeed(log.entries, present);
+  const last = lastWhole(log.entries, present);
   // Something just logged as "45 minutes ago" shouldn't read 44 until the next minute.
   const recent = seen(log.entries).filter((it) => it.start < present + HOUR && (it.end ?? present) > present - DAY && (it.start > present - DAY || it.kind === 'SLEEP' || it.kind === 'BREAST'));
   const who = marks(log);
+  const said = slot(log, present);
+  const instead = (place, usual) => (said?.place === place ? said.card : usual);
   return h('div', { class: feed ? 'now feeding' : 'now' },
-    header(log, present), log.trouble && h('p', { class: 'problem', role: 'alert' }, log.trouble), sharingSign(), !feed && !sleep && expect(log, present), kindCard(log, present),
+    header(log, present), log.trouble && h('p', { class: 'problem', role: 'alert' }, log.trouble), sharingSign(), instead('expect', !feed && !sleep && expect(log, present)), instead('slot', null),
     h('div', { class: 'middle' },
       feed && feedCard(feed, present, who, Boolean(sleep)),
       sleep && (feed && elapsed(sleep, present) < ASK_SLEEP_AFTER ? sleepRow(sleep, present, who) : sleepCard(sleep, present, who, Boolean(feed))),
       !feed && (!last ? !sleep && welcome(log) : sleep ? lastFeedLine(last, present, who, log) : sinceLast(last, present, who, log)),
-      recent.length > 0 && ribbon(recent, present - DAY, present, present, () => go('timeline'))),
+      instead('ribbon', recent.length > 0 && ribbon(seen(log.entries).filter((it) => it.start > present - DAY - SITTINGS_LOOK_BACK), present - DAY, present, present, () => go('timeline')))),
     tiles(log, present, feed, sleep));
 }
 
@@ -51,24 +54,28 @@ function expect(log, present) {
 
 const startedBy = (who, entry) => { const mark = who.other(entry); return mark ? `, started by ${mark.name}` : ''; };
 
+const described = (feed) => (feed.isInParts ? wholeInWords(feed, feed.end ?? feed.start) : describeFeed(feed.first));
+/** Whoever fed her, or both. */
+const whoFed = (feed, who) => { const all = [...new Set(feed.parts.map(who.of).filter(Boolean))]; return all.length > 0 && [' ', h('span', { class: 'keep' }, all.map((it) => markBadge(it)))]; };
+
 function sinceLast(feed, present, who, log) {
   const next = suggestedSide(log.entries, present);
   return h('section', { class: 'since', key: 'since' },
-    h('p', { class: 'muted' }, feed.kind === 'BOTTLE' ? 'Since last feed' : 'Since last feed started'),
+    h('p', { class: 'muted' }, !feed.isInParts && feed.first.kind === 'BOTTLE' ? 'Since last feed' : 'Since last feed started'),
     h('p', { class: 'big' }, bigDuration(duration(present - sinceLastFeed(feed)))),
     h('div', { class: 'last' },
-      h('div', null, h('p', null, describeFeed(feed), ' ', markBadge(who.of(feed))), next && h('p', { class: 'next' }, `Try ${label(next).toLowerCase()} next`)),
+      h('div', null, h('p', null, described(feed), whoFed(feed, who)), next && h('p', { class: 'next' }, `Try ${label(next).toLowerCase()} next`)),
       elephant('awake')), due(log, present));
 }
 
-/** Nothing on this phone reminds her, so at least it is there to be seen. */
+/** Few have reminders on this phone, so at least it is there to be seen. */
 const due = (log, present) => { const next = nextFeed(log.entries, present, { gapMinutes: gapMinutes() }); return next && h('p', { class: next.isDue ? 'due strong' : 'due muted' }, next.text); };
 
 /** The same facts in brief, for when a sleep card has the stage. */
 function lastFeedLine(feed, present, who, log) {
   const next = suggestedSide(log.entries, present);
   return h('section', { key: 'brief' }, h('p', { class: 'strong' }, `${duration(present - sinceLastFeed(feed))} since last feed`),
-    h('p', { class: 'muted small' }, [describeFeed(feed), next && `try ${label(next).toLowerCase()} next`].filter(Boolean).join(', '), ' ', markBadge(who.of(feed))), due(log, present));
+    h('p', { class: 'muted small' }, [described(feed), next && `try ${label(next).toLowerCase()} next`].filter(Boolean).join(', '), whoFed(feed, who)), due(log, present));
 }
 
 const welcome = (log) => h('section', { class: 'welcome', key: 'welcome' }, elephant('awake', 'large'), h('h2', { class: 'title' }, `Hello, ${babyName(log.baby)}`),

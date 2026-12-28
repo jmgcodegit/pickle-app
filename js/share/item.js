@@ -1,16 +1,22 @@
 // One thing that travels: an entry, a deletion or a person, as { entry }, { gone: { id, at } } or { person: { id, name, updatedAt } }.
+// Since 1.2.6 also { push }: where and when a phone with this app wants to be reminded (js/push.js), and since 1.2.8
+// { role: { person, can: 'own'|'everything', by, updatedAt } }: what someone may do (js/rights.js). Older versions skip both.
 // A deletion takes the place of the entry it deletes. Read and written to the letter as the Android app does.
 
 const KINDS = ['BREAST', 'BOTTLE', 'SLEEP', 'NAPPY', 'NOTE']
 const SIDES = ['LEFT', 'RIGHT']
 const MILKS = ['COLOSTRUM', 'EXPRESSED', 'FORMULA']
 const STOOLS = ['MECONIUM', 'TRANSITIONAL', 'YELLOW', 'GREEN']
+/** Versions before 1.2.7 would turn down a whole nappy for one of these, so they travel as "colour", which those have never heard of. */
+const NEW_STOOLS = ['BROWN', 'PALE']
+export const isNewStool = (stool) => NEW_STOOLS.includes(stool)
 const MAX_TEXT = 100_000
 const MAX_ML = 1_000_000
 const LATEST = 4_102_444_800_000 // The year 2100, so times always make sense.
 
-export const idOf = (item) => (item.entry ?? item.gone ?? item.person).id
-export const versionOf = (item) => item.entry?.updatedAt ?? item.gone?.at ?? item.person.updatedAt
+export const idOfRole = (role) => `role-${role.person}`
+export const idOf = (item) => (item.role ? idOfRole(item.role) : (item.entry ?? item.gone ?? item.person ?? item.push).id)
+export const versionOf = (item) => item.entry?.updatedAt ?? item.gone?.at ?? (item.person ?? item.push ?? item.role).updatedAt
 
 class Invalid extends Error {}
 const bad = (what) => {
@@ -52,6 +58,9 @@ function choice(o, name, from) {
   return value === null || from.includes(value) ? value : bad(name)
 }
 
+/** One that is too new for this version is left out, and the nappy kept. */
+const newStool = (name) => ([...STOOLS, ...NEW_STOOLS].includes(name) ? name : null)
+
 function each(list, read) {
   return Array.isArray(list) ? list.map((o) => (isObject(o) ? read(o) : bad('item'))) : bad('list')
 }
@@ -72,7 +81,7 @@ export function readEntry(o) {
     milk: choice(o, 'milk', MILKS),
     wet: flag(o, 'wet'),
     dirty: flag(o, 'dirty'),
-    stool: choice(o, 'stool', STOOLS),
+    stool: choice(o, 'stool', [...STOOLS, ...NEW_STOOLS]) ?? newStool(text(o, 'colour', 100)),
     note: text(o, 'note', MAX_TEXT),
     transcript: text(o, 'transcript', MAX_TEXT),
     updatedAt: whole(o, 'updatedAt'),
@@ -91,6 +100,34 @@ function isConsistent({ kind, start, end, segments }) {
   return end === null || segments.at(-1).end !== null
 }
 
+/** Where and when to remind. @throws */
+function readPush(o) {
+  const needed = (name) => text(o, name, 4_000) || bad(name)
+  return {
+    id: needed('id'),
+    updatedAt: whole(o, 'updatedAt'),
+    on: flag(o, 'on'),
+    endpoint: needed('endpoint'),
+    p256dh: needed('p256dh'),
+    auth: needed('auth'),
+    vapidPublic: needed('vapidPublic'),
+    vapidPrivate: needed('vapidPrivate'),
+    minutes: whole(o, 'minutes'),
+    fromStart: flag(o, 'fromStart'),
+    person: text(o, 'person', 100),
+    test: wholeOrNull(o, 'test'),
+  }
+}
+
+/** What someone may do. @throws */
+function readRole(o) {
+  const person = string(o, 'person')
+  const can = string(o, 'can')
+  if (!person.trim() || person.length > 100) bad('person')
+  if (can !== 'own' && can !== 'everything') bad('can')
+  return { person, can, by: string(o, 'by'), updatedAt: long(o, 'updatedAt') }
+}
+
 /** As Android's own JSON writes it, which is particular about slashes. Half an emoji is escaped, so that it arrives as it was. */
 export const write = (value, indent) => JSON.stringify(value, null, indent).replaceAll('/', '\\/')
 
@@ -107,7 +144,7 @@ export const plainEntry = (e) => ({
   dirty: e.dirty || undefined,
   amountMl: given(e.amountMl),
   milk: given(e.milk),
-  stool: given(e.stool),
+  [isNewStool(e.stool) ? 'colour' : 'stool']: given(e.stool),
   note: given(e.note),
   transcript: given(e.transcript),
   updatedAt: e.updatedAt,
@@ -116,7 +153,17 @@ export const plainEntry = (e) => ({
 
 export const plainPerson = (p) => ({ id: p.id, name: p.name, updatedAt: p.updatedAt })
 
-export function itemText({ entry, gone, person }) {
+/** [test] is only there once one has been asked for. */
+const plainPush = (p) => ({
+  id: p.id, updatedAt: p.updatedAt, on: p.on, endpoint: p.endpoint, p256dh: p.p256dh, auth: p.auth, vapidPublic: p.vapidPublic, vapidPrivate: p.vapidPrivate,
+  minutes: p.minutes, fromStart: p.fromStart, person: given(p.person), test: given(p.test),
+})
+
+const plainRole = (r) => ({ person: r.person, can: r.can, by: r.by, updatedAt: r.updatedAt })
+
+export function itemText({ entry, gone, person, push, role }) {
+  if (role) return write({ role: plainRole(role) })
+  if (push) return write({ push: plainPush(push) })
   if (entry) return write({ entry: plainEntry(entry) })
   return write(gone ? { gone: { id: gone.id, at: gone.at } } : { person: plainPerson(person) })
 }
@@ -142,15 +189,17 @@ export function readItem(text) {
     if (isObject(root.person)) {
       return { person: { id: string(root.person, 'id'), name: string(root.person, 'name'), updatedAt: long(root.person, 'updatedAt') } }
     }
+    if (isObject(root.push)) return { push: readPush(root.push) }
+    if (isObject(root.role)) return { role: readRole(root.role) }
   } catch {
     // Not for this version of the app.
   }
   return null
 }
 
-/** What matters most first, for when there is a lot: names, deletions, then entries from the newest. */
+/** What matters most first, for when there is a lot: who may do what, names, deletions, then entries from the newest. */
 export function inOrder(items) {
-  const rank = (item) => (item.person ? 0 : item.gone ? 1 : 2)
+  const rank = (item) => (item.role ? -1 : item.person || item.push ? 0 : item.gone ? 1 : 2)
   return [...items].sort((a, b) => rank(a) - rank(b) || (a.entry && b.entry ? b.entry.start - a.entry.start : 0))
 }
 
@@ -173,6 +222,7 @@ const by = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 
 /** More than 0 if [a] is the newer version of the same thing. The newest wins; for a tie any fixed rule will do, so long as both phones share it. */
 export function compare(a, b) {
+  if (a.push || b.push || a.role || b.role) return by(versionOf(a), versionOf(b)) || by(itemText(a), itemText(b))
   if (a.person || b.person) return by(a.person.updatedAt, b.person.updatedAt) || by(a.person.name, b.person.name)
   return by(versionOf(a), versionOf(b)) || by(Boolean(a.entry), Boolean(b.entry)) || (a.entry && b.entry ? by(inWords(a.entry), inWords(b.entry)) : 0)
 }

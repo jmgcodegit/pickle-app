@@ -2,9 +2,11 @@
 import { setTracksSleep, tracksSleep } from './prefs.js';
 import { draw, h, morphChildren } from './dom.js';
 import { icon } from './pictures.js';
-import { action, badge, pill } from './bits.js';
-import { NotSaved } from '../log.js';
-import { STOOLS, changeEntry, deleteEntry, isShakyTap, joinUndo, label, perform as domainPerform, undoing } from '../domain.js';
+import { action, badge, pill, stoolChoices } from './bits.js';
+import { offerAfter } from './meaning.js';
+import { NotAllowed, NotSaved } from '../log.js';
+import { managers, mayChange, whyNot } from './may.js';
+import { changeEntry, deleteEntry, isShakyTap, joinUndo, perform as domainPerform, undoing } from '../domain.js';
 
 const BANNER = 10_000;
 const PLACES = [['now', 'Now', 'house'], ['timeline', 'Timeline', 'chart-no-axes-gantt'], ['summary', 'Summary', 'clipboard-list'], ['settings', 'Settings', 'settings']];
@@ -51,10 +53,11 @@ export function refresh() {
 
 const place = ([name, text, picture]) => h('button', { class: 'place', 'aria-current': app.place === name && 'page', onclick: () => go(name) }, icon(picture), h('span', null, text));
 
-export function go(name) {
+/** [at] is a part of that place to open, if it has any. */
+export function go(name, at = null) {
   const again = app.place === name;
   app.place = name;
-  screens[name].entered?.(again);
+  screens[name].entered?.(again, at);
   parts.page.replaceChildren();
   parts.page.scrollTop = 0;
   dismiss();
@@ -102,10 +105,11 @@ export function ask(title, text, yes, onYes, { danger = false } = {}) {
 
 // Messages
 
-/** [about] is the entry it is about, [undo] is what domain.js made to take it back, [offer] is another button: [words, what it does]. */
-export function tell(message, { about = null, undo = null, offer = null, trouble = false } = {}) {
+/** [about] is the entry it is about, [undo] is what domain.js made to take it back, [offer] is another button: [words, what it does].
+ * [question] takes the place of the message, with two answers: { picture, title, words, yes, no, onYes, soft: neither answer is urged }. */
+export function tell(message, { about = null, undo = null, offer = null, question = null, trouble = false } = {}) {
   clearTimeout(banner?.timer);
-  banner = { message, about, undo, offer, trouble, key: Date.now(), timer: setTimeout(dismiss, trouble ? 2 * BANNER : BANNER) };
+  banner = { message, about, undo, offer, question, trouble, key: Date.now(), timer: setTimeout(dismiss, trouble || question ? 2 * BANNER : BANNER) };
   refresh();
 }
 
@@ -126,25 +130,28 @@ function aboveButtons() {
 
 function drawBanner() {
   if (!banner) return void parts.banner.replaceChildren();
-  const { message, undo, offer, trouble, key } = banner;
+  const { message, undo, offer, question, trouble, key } = banner;
   const about = banner.about && (app.log.entries.find((it) => it.id === banner.about.id) ?? banner.about);
   const buttons = [
     undo && action('Undo', () => { dismiss(); takeBack(undo); }),
-    offer ? action(offer[0], () => { dismiss(); offer[1](); }) : about && action('Edit', () => { dismiss(); app.edit(about); }),
+    offer ? action(offer[0], () => { dismiss(); offer[1](); }) : about && mayChange(about) && action('Edit', () => { dismiss(); app.edit(about); }),
     !undo && !offer && !about && h('button', { class: 'round', 'aria-label': 'Close', onclick: dismiss }, icon('x', 'muted')),
   ];
-  const card = h('div', { class: `banner${trouble ? ' trouble' : ''}`, key },
+  const card = question ? asking(question, undo, key) : h('div', { class: `banner${trouble ? ' trouble' : ''}`, key },
     h('div', { class: 'line' }, trouble ? icon('circle-alert', 'danger') : about && badge(about), h('p', { class: 'words' }, message), buttons),
-    about?.kind === 'NAPPY' && about.dirty && undo && h('div', { class: 'wrap', role: 'group', 'aria-label': 'Colour' }, STOOLS.map((stool) =>
-      h('button', { class: 'choice', 'aria-pressed': String(about.stool === stool), onclick: () => colour(about, stool, undo) }, label(stool)))),
+    about?.kind === 'NAPPY' && about.dirty && undo && mayChange(about) && stoolChoices(about.stool, banner.others, (stool) => colour(about, stool, undo), () => { banner.others = true; drawBanner(); }),
   );
   card.style.bottom = `${aboveButtons()}px`;
   draw(parts.banner, card);
 }
 
+const asking = ({ picture: [picture, tint], title, words, yes, no, onYes, soft = false }, undo, key) => h('div', { class: 'banner', key },
+  h('div', { class: 'line' }, h('span', { class: `badge is-${tint}` }, icon(picture)), h('p', { class: 'words' }, title, h('span', { class: 'line-below' }, words)), undo && action('Undo', () => { dismiss(); takeBack(undo); })),
+  h('div', { class: 'row' }, pill(yes, () => { dismiss(); onYes(); }, { main: !soft }), pill(no, dismiss)));
+
 async function colour(nappy, stool, undo) {
   const now = Date.now();
-  const change = changeEntry(app.log.entries, nappy.id, (row) => ({ ...row, stool: row.stool === stool ? null : stool }), now);
+  const change = changeEntry(app.log.entries, nappy.id, (row) => ({ ...row, stool }), now);
   const words = banner?.message;
   if (change && (await write(change))) tell(words ?? change.message, { about: change.focus, undo: joinUndo(undo, change.undo) });
 }
@@ -156,12 +163,16 @@ const trouble = (words) => tell(app.log.trouble ?? words, { trouble: true });
 /** Writes what a tap, a sentence or the editor came to (see domain.js). True once it is safely on the phone. */
 export async function write({ save = [], remove = [] }) {
   try {
+    // Before the first step, or a change in two would be left half done.
+    const refused = app.log.refused?.({ save, remove });
+    if (refused) throw new NotAllowed(refused);
     for (const id of remove) await app.log.remove(id);
     if (save.length) await app.log.saveAll(save);
     refresh();
     return true;
   } catch (error) {
-    trouble(error instanceof NotSaved ? error.message : 'That couldn’t be saved. Please try again.');
+    if (error instanceof NotAllowed) tell(error.entry ? whyNot(error.entry) : `Only ${managers()} can change this.`);
+    else trouble(error instanceof NotSaved ? error.message : 'That couldn’t be saved. Please try again.');
     return false;
   }
 }
@@ -178,7 +189,7 @@ export async function carryOut(change, { quietly = false } = {}) {
   if (change.undo) latest = change.undo;
   if (quietly) return true;
   if (change.draft) tell(change.message, { undo: change.undo, offer: ['Add it', () => app.edit(change.draft, true)] });
-  else tell(change.message, { undo: change.undo, about: change.focus });
+  else tell(change.message, { undo: change.undo, about: change.focus, question: offerAfter(change) });
   return true;
 }
 

@@ -58,7 +58,7 @@ export function watchForCode({ onCode, onChange }) {
       look(await ready);
     } catch (error) {
       if (stopped) return;
-      fail(error.name === 'NotAllowedError' ? 'The camera isn’t allowed. You can ask your partner to send the invite as text, and paste it instead.'
+      fail(error.name === 'NotAllowedError' ? 'The camera isn’t allowed. You can ask for the invite as text, and paste it instead.'
         : 'The camera couldn’t be opened. Go back and try again, or paste the invite instead.');
     }
   })();

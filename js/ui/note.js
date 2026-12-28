@@ -3,7 +3,11 @@ import { h } from './dom.js';
 import { pill } from './bits.js';
 import { app, openSheet } from './shell.js';
 import { openEditor } from './editor.js';
+import { mayChange } from './may.js';
+import { markBadge, marks } from './marks.js';
+import { nameOfNote, noteText } from './marked.js';
 import { dayAndTime, title } from '../domain.js';
+import { noteWords } from '../counting.js';
 
 /** Long enough for a second tap, and short enough not to be noticed by whoever wants to edit. */
 const DOUBLE_TAP = 300;
@@ -17,17 +21,24 @@ export function openEntry(entry) {
   const again = waiting?.id === id;
   clearTimeout(waiting?.timer);
   waiting = null;
-  if (!entry.note?.trim()) openEditor(find(id) ?? entry);
+  if (!noteWords(entry)?.trim()) openEditor(find(id) ?? entry);
   else if (again) openNote(id);
   else waiting = { id, timer: setTimeout(() => { waiting = null; openEditor(find(id) ?? entry); }, DOUBLE_TAP) };
+}
+
+/** Alone, nobody has to be told. */
+function writtenBy(entry) {
+  const { of, everyone, awaited } = marks(app.log);
+  const by = everyone.length + awaited.length > 1 && of(entry);
+  return by && h('p', { class: 'muted written' }, markBadge(by, false), by.isMe ? 'Written by you' : `Written by ${by.name}`);
 }
 
 function openNote(id) {
   const entry = find(id);
   if (!entry) return;
-  const name = entry.kind === 'NOTE' ? 'Note' : title(entry);
+  const name = entry.kind === 'NOTE' ? nameOfNote(entry) : title(entry);
   const sheet = openSheet(name, () => [
-    h('div', { class: 'body reading' }, h('h1', { class: 'large-title' }, name), h('p', { class: 'muted' }, dayAndTime(entry.start)), h('p', { class: 'whole-note' }, entry.note.trim())),
-    h('div', { class: 'foot' }, h('div', { class: 'row' }, pill('Edit', () => { sheet.close(); openEditor(find(id) ?? entry); }, { icon: 'pencil' }), pill('Close', () => sheet.close(), { icon: 'x' }))),
+    h('div', { class: 'body reading' }, h('h1', { class: 'large-title' }, name), h('p', { class: 'muted' }, dayAndTime(entry.start)), writtenBy(entry), h('p', { class: 'whole-note' }, noteText(entry))),
+    h('div', { class: 'foot' }, h('div', { class: 'row' }, mayChange(entry) && pill('Edit', () => { sheet.close(); openEditor(find(id) ?? entry); }, { icon: 'pencil' }), pill('Close', () => sheet.close(), { icon: 'x' }))),
   ], { whole: true });
 }

@@ -1,4 +1,5 @@
-import { compare, idOf, versionOf } from './item.js'
+import { Rights } from '../rights.js'
+import { compare, idOf, idOfRole, isNewStool, itemText, versionOf } from './item.js'
 import { settle } from './settle.js'
 
 // The newest version of everything, and what the other phone hasn't been sent. Each function here takes a transaction [t] of the store,
@@ -88,27 +89,109 @@ export async function saveBabyDetails(t) {
   for (const [id, text] of details(await settings(t))) if ((await t.get('people', id))?.name !== text) await name(t, id, text)
 }
 
-/** Queues everything for a log this phone is joining. The baby's details here give way to the other phone's. */
-export async function begin(t) {
-  await identify(t)
+/** Queues everything for a log this phone is [joining] or has just made. Joining, the baby's details here give way to what is there; a [helper]'s don't travel. */
+export async function begin(t, { joining = true, helper = false } = {}) {
+  const me = await identify(t)
   for (const id of BABY_DETAILS) {
     t.delete('people', id)
     t.delete('unsent', id)
   }
-  await write(t, details(await settings(t)).map(([id, text]) => ({ person: { id, name: text, updatedAt: 1 } })))
+  if (!helper) await write(t, details(await settings(t)).map(([id, text]) => ({ person: { id, name: text, updatedAt: joining ? 1 : Date.now() } })))
+  // Said once more, or nobody would notice that someone known has come along to a new place.
+  const mine = joining && (await t.get('people', me))
+  if (mine && mine.name.trim()) await name(t, me, mine.name)
   await queueAll(t)
 }
 
 export async function queueAll(t) {
   for (const store of ['entries', 'gone', 'people']) for (const id of await t.ids(store)) t.put('unsent', { id })
+  for (const role of await roles(t)) t.put('unsent', { id: idOfRole(role) })
+  const mine = await push(t)
+  if (mine?.on) t.put('unsent', { id: mine.id })
+}
+
+/** Where and when this phone wants to be reminded, or null if it never did. Kept beside the log, so it is in no backup. */
+const push = async (t) => (await t.get('kept', 'push'))?.value ?? null
+
+/** Sends [change] of it as a new version. */
+export async function savePush(t, change) {
+  const old = await push(t)
+  const next = { ...old, stoppedThere: false, ...change, updatedAt: Math.max(Date.now(), (old?.updatedAt ?? -1) + 1) }
+  await keep(t, 'push', next)
+  t.put('unsent', { id: next.id })
+}
+
+/** The other phones' are none of this one's business. Its own comes back changed if someone switched it off on the Android phone. */
+async function receivePush(t, theirs) {
+  const mine = theirs.length ? await push(t) : null
+  const newest = theirs.filter((it) => it.id === mine?.id).sort((a, b) => a.updatedAt - b.updatedAt).at(-1)
+  if (newest && compare({ push: newest }, { push: mine }) > 0) await keep(t, 'push', { ...newest, stoppedThere: mine.on && !newest.on })
+}
+
+/** This phone stops sharing, and nobody else can remind it. */
+export async function stopPush(t) {
+  if ((await push(t))?.on) await savePush(t, { on: false })
+}
+
+/** What was said about who may do what: the newest for each person. Kept beside the family, so it goes when sharing stops. */
+export const roles = async (t) => (await t.get('kept', 'roles'))?.value ?? []
+export const rights = async (t) => Rights.of(await roles(t), (await settings(t)).me || null)
+
+/** Says what [people] (all ids of one person) can do from now on. */
+export async function say(t, people, can) {
+  const { me } = await settings(t)
+  const all = await roles(t)
+  const said = people.map((person) => ({ person, can, by: me, updatedAt: Math.max(Date.now(), (all.find((it) => it.person === person)?.updatedAt ?? 0) + 1) }))
+  await keep(t, 'roles', [...all.filter((it) => !people.includes(it.person)), ...said])
+  for (const role of said) t.put('unsent', { id: idOfRole(role) })
+}
+
+/** Everyone known by name but this phone's own person, with the version of each. */
+export async function others(t) {
+  const { me } = await settings(t)
+  return Object.fromEntries((await t.all('people')).filter((p) => p.id !== me && !BABY_DETAILS.includes(p.id) && p.name.trim()).map((p) => [p.id, p.updatedAt]))
+}
+
+/** For another log, or none: only [next], still to be sent. */
+export async function resetRoles(t, next = []) {
+  for (const role of await roles(t)) t.delete('unsent', idOfRole(role))
+  if (next.length) await keep(t, 'roles', next)
+  else t.delete('kept', 'roles')
+  for (const role of next) t.put('unsent', { id: idOfRole(role) })
+}
+
+/** Joining with a helper's invite, whoever does so limits themselves. */
+export async function asHelper(t) {
+  const { me } = await settings(t)
+  return { person: me, can: 'own', by: me, updatedAt: Date.now() }
+}
+
+async function receiveRoles(t, theirs) {
+  if (!theirs.length) return
+  const all = new Map((await roles(t)).map((role) => [role.person, role]))
+  let changed = false
+  for (const role of theirs) {
+    const mine = all.get(role.person)
+    const order = mine ? compare({ role }, { role: mine }) : 1
+    if (order > 0) {
+      all.set(role.person, role)
+      changed = true
+    }
+    if (order < 0) t.put('unsent', { id: idOfRole(role) })
+  }
+  if (changed) await keep(t, 'roles', [...all.values()])
 }
 
 export async function unsent(t) {
   const items = []
+  const said = new Map((await roles(t)).map((role) => [idOfRole(role), role]))
+  const reminders = await push(t)
   for (const id of await t.ids('unsent')) {
     const [mine, person] = await Promise.all([here(t, id), t.get('people', id)])
     if (mine) items.push(mine)
     if (person) items.push({ person })
+    if (id === reminders?.id) items.push({ push: reminders })
+    if (said.has(id)) items.push({ role: said.get(id) })
   }
   return items
 }
@@ -117,7 +200,7 @@ export async function unsent(t) {
 export async function markSent(t, sent) {
   for (const item of sent) {
     const id = idOf(item)
-    const mine = item.person ? await t.get('people', id).then((person) => person && { person }) : await here(t, id)
+    const mine = item.push ? { push: await push(t) } : item.role ? (await roles(t)).filter((r) => idOfRole(r) === id).map((role) => ({ role }))[0] : item.person ? await t.get('people', id).then((person) => person && { person }) : await here(t, id)
     if (mine && compare(mine, item) === 0) t.delete('unsent', id)
   }
 }
@@ -130,14 +213,21 @@ export async function settleTimers(t) {
   return items
 }
 
+/** The very same version, which this app took in without its colour while it didn't know that one. */
+const onlyAddsColour = ({ entry }, mine) =>
+  Boolean(entry && mine.entry && !mine.entry.stool && isNewStool(entry.stool) && itemText({ entry: { ...entry, stool: null } }) === itemText(mine))
+
 /**
  * Takes in what the other phone sent. Older versions never replace newer ones; if this phone's is newer, it is queued to be sent again.
  * Returns what that changed: { id, before, after, version } for each entry, with null for the one before if it is new here, or after if it was deleted.
  */
-export async function receive(t, items) {
+export async function receive(t, all) {
   await identify(t)
-  // Something typed a moment ago is newer than what is arriving, not older.
-  await saveBabyDetails(t)
+  await receivePush(t, all.filter((item) => item.push).map((item) => item.push))
+  const items = all.filter((item) => !item.push && !item.role)
+  // Something typed a moment ago is newer than what is arriving, not older. A helper's phone has no say in it.
+  if ((await rights(t)).mayManage) await saveBabyDetails(t)
+  await receiveRoles(t, all.filter((item) => item.role).map((item) => item.role))
   const newest = new Map()
   for (const item of items) {
     const key = (item.person ? 'person ' : 'item ') + idOf(item)
@@ -149,7 +239,7 @@ export async function receive(t, items) {
     const id = idOf(item)
     const mine = item.person ? await t.get('people', id).then((person) => person && { person }) : await here(t, id)
     if (mine?.entry) before.set(id, mine.entry)
-    const order = mine ? compare(item, mine) : 1
+    const order = !mine || onlyAddsColour(item, mine) ? 1 : compare(item, mine)
     if (order > 0) newer.push(item)
     if (order < 0) t.put('unsent', { id })
   }
