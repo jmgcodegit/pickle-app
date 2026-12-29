@@ -19,7 +19,7 @@ export function setTracksSleep(on) {
 const MEDICINES = 'pickle-medicines-line';
 let medicines = null;
 
-/** Whether the first screen has a line about medicines, on a phone that may see them. */
+/** Whether the first screen has a line about a medicine that is due, on a phone that may see them. */
 export function showsMedicines() {
   if (medicines === null) try { medicines = localStorage.getItem(MEDICINES) !== '0'; } catch { medicines = true; }
   return medicines;
@@ -62,11 +62,6 @@ export const tracksPumping = () => kept(PUMPING) === '1';
 export const setTracksPumping = (on) => keep(PUMPING, on ? '1' : '0');
 /** Nobody has said yes or no yet, and it hasn't been offered. */
 export const neverAskedAboutPumping = () => kept(PUMPING) === null;
-
-const TASKS = 'pickle-tasks';
-/** Whether the first screen has a line for the tasks: true, false, or null if nobody has said, and then it has once there are any. */
-export const showsTasks = () => ({ 1: true, 0: false })[kept(TASKS)] ?? null;
-export const setShowsTasks = (on) => keep(TASKS, on ? '1' : '0');
 
 /** The one that is running on this phone, or null. It goes on with the app closed. @returns {import('../pump.js').PumpTimer|null} */
 export const pumpTimer = () => timerFrom(kept(PUMP_TIMER));

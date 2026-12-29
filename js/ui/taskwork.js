@@ -3,7 +3,10 @@ import { app, done, refresh, tell, trying } from './shell.js';
 import { capital, clock, dateOf, shortDay } from '../domain.js';
 import { listed } from '../people.js';
 import { TaskBook } from '../taskbook.js';
-import { againWords, dayOf, momentOn, taskNow, turnWords } from '../tasks.js';
+import { ALL_DONE, celebrate, here } from './celebrate.js';
+import { Lingering } from './linger.js';
+import { isAnyDue } from './medicines.js';
+import { againWords, dayOf, momentOn, placeOf, taskNow, turnWords } from '../tasks.js';
 
 let made = null;
 export function book() {
@@ -28,11 +31,32 @@ const quicker = (id) => () => { const who = book().doneBy(id); return who ? `${c
 
 const SHAKY = 400;
 let finishedAt = 0;
+/** Those just finished here, as they were. */
+export const lingering = new Lingering();
+
+/** Alone, everything is for whoever holds the phone. */
+const isMine = (all, now) => (it) => { const place = placeOf(it, all.me, now); return place === 'mine' || (place === 'anyone' && !all.isShared); };
+/** How many are for this phone's person, now: the number on the bar. */
+export const countMine = (all, now) => all.list(now).filter(isMine(all, now)).length;
+/** Put off until later today, it is still to be done today. */
+const isPutOff = (all, now) => (it) => [...it.later].some(([who, until]) => all.me.has(who) && dayOf(until) === dayOf(now));
+
 /** Two taps by a shaky thumb are one: the second would finish what has moved up in the list. */
 export function finish(it, who = null, at = null) {
-  if (!it.turn || Date.now() - finishedAt < SHAKY) return;
+  if (!it.turn || Date.now() - finishedAt < SHAKY || lingering.hasJustMoved) return;
   finishedAt = Date.now();
-  return doTask(`Done: ${it.task.title}`, () => book().done(it.task.id, it.turn.key, who, at), quicker(it.task.id));
+  const { id } = it.task;
+  const spot = here();
+  const hadMine = who === null && countMine(board(), Date.now()) > 0;
+  lingering.keep(id, it);
+  const work = doTask(`Done: ${it.task.title}`, () => book().done(id, it.turn.key, who, at), quicker(id));
+  work.then((isDone) => {
+    if (!isDone) return lingering.drop(id);
+    lingering.begin();
+    const [all, now] = [board(), Date.now()];
+    celebrate(spot, { ticks: [id], all: hadMine && !countMine(all, now) && !all.list(now).some(isPutOff(all, now)) && !isAnyDue(now) ? ALL_DONE : null });
+  });
+  return work;
 }
 export const goOn = (it) => doTask(null, () => book().onIt(it.task.id, it.turn.key), quicker(it.task.id));
 export const letGo = (it) => trying(async () => { await book().notOnIt(it.task.id); refresh(); });
@@ -41,7 +65,8 @@ export const handBack = (it, words) => doTask('It’s for anyone now', () => boo
 export const tick = (it, step, on) => trying(async () => { await book().tick(it.task.id, step, on); refresh(); });
 export const comment = (it, words) => doTask(null, () => book().say(it.task.id, words));
 export const removeTask = (task) => doTask(`Deleted: ${task.title}`, () => book().delete(task.id));
-export const takeBack = (deed) => trying(async () => { await book().remove(deed); refresh(); });
+/** [isShaky]: the very circle that was tapped to finish it. */
+export const takeBack = (deed, isShaky = false) => (isShaky && Date.now() - finishedAt < SHAKY) || lingering.hasJustMoved || trying(async () => { await book().remove(deed); refresh(); });
 /** [before] null: it is new. */
 export const saveTask = (before, after) => (before ? doTask(`Changed: ${after.title}`, () => book().change(before, after)) : doTask(null, () => book().add(after)));
 

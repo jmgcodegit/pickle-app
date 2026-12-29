@@ -25,6 +25,17 @@ export const mayLetIn = ({ me, person, admin, limited, inside, people }) =>
   isIn(me, inside, people) && (mayChoosePrivate({ me, admin, limited, inside, people }) || Boolean(admin && samePerson(person, admin, people)))
 
 /**
+ * Whether the phone [phone] of [person] is let in without a question, while everyone in the log is: only the first one of somebody new. [phones]: whose each phone is that the
+ * log or the private space knows of, this one as well, a Map. [inside]: those that are in, and [turnedDown]: those that somebody has said no to, Sets. [changed]: its key isn't
+ * the one it was first heard of with.
+ *
+ * Whoever has another phone, or another id under the same name, isn't new, and is asked about. Without a name nobody can tell yet.
+ */
+export const isNewcomer = ({ phone, person, phones, inside, turnedDown, changed, people }) =>
+  !changed && !inside.has(phone) && !turnedDown.has(phone) && people.some((it) => it.id === person && it.name.trim()) &&
+  !people.some((it) => it.id !== person && samePerson(it.id, person, people)) && ![...phones].some(([other, whose]) => other !== phone && whose === person)
+
+/**
  * What a phone does with a way into a private space that it was handed: 'IGNORE', 'JOIN' or 'LEAVE'. [current] and [at]: the one it is in, or null, and
  * when that began. [next] and [nextAt]: the one it was handed, and [out] if that only says that it isn't in any more. [fromInside]: from a phone that is in
  * with this one. [fromHelper]: from someone who can only change what they add.

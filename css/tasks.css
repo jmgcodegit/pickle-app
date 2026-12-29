@@ -1,4 +1,4 @@
-/* Tasks: the list, one of them, and changing one; and the line on the first screen, which looks like the one for the next pump (css/pump.css). */
+/* Tasks: the list, one of them, and changing one. */
 .is-accent { color: var(--accent); }
 .now > .below { margin-top: 12px; display: flex; flex-direction: column; }
 .top-row { flex: none; display: flex; align-items: center; gap: 4px; padding: 14px 8px 2px 20px; } .top-row:has(> .round:first-child) { padding-left: 6px; }

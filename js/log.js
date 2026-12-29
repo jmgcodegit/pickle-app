@@ -730,6 +730,7 @@ class Log extends EventTarget {
     }
     return {
       unsent: async () => {
+        if (!apart && this.rights.isHelper && [...this.#rows.kept.keys()].some(ledger.isBefore)) await this.#write(async (t) => (await mine(t), ledger.takeBack(t)))
         const { result } = await this.#store.read(async (t) => {
           await mine(t)
           return apart ? ledger.unsentPrivate(t) : ledger.unsent(t)

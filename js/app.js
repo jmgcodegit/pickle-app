@@ -2,7 +2,7 @@ import { draw, h, listen } from './ui/dom.js';
 import { fitToScreen } from './ui/size.js';
 import { device } from './ui/device.js';
 import { app, busy, refresh, start } from './ui/shell.js';
-import { keepUpToDate } from './ui/update.js';
+import { keepUpToDate, updateIsReady } from './ui/update.js';
 import { installPage, listenForInstall, onHomeScreen } from './ui/install.js';
 import { firstOpening } from './ui/join.js';
 import { now } from './ui/now.js';
@@ -17,9 +17,9 @@ import { lookAtAdmin } from './ui/admin.js';
 import { keysButton, listenToKeys } from './ui/keys.js';
 import { listenToDragging } from './ui/drag.js';
 import { listenForPumping } from './ui/pump.js';
-import { listenForMedicines } from './ui/medicines.js';
+import { listenForMedicines, medicines } from './ui/medicines.js';
 import { keepMedicineReminders } from './ui/medicineremind.js';
-import { listenForTasks } from './ui/tasks.js';
+import { listenForTasks, tasks } from './ui/tasks.js';
 import { TALL } from './ui/grid.js';
 
 const query = new URLSearchParams(location.search);
@@ -36,6 +36,7 @@ app.say = openSay;
 app.edit = openEditor;
 app.keysButton = keysButton;
 app.look = lookAtAdmin;
+app.updateIsReady = updateIsReady;
 app.pretending = query.has('pretend');
 
 if (app.pretending || onHomeScreen() || remembered('pickle-here')) open();
@@ -44,7 +45,7 @@ else {
   listenForInstall(() => app.log || opening || redraw());
 }
 
-/** A page without the four places. Returns what draws it again. */
+/** A page without the places. Returns what draws it again. */
 function alone(view) {
   const page = h('main', { id: 'page' });
   document.getElementById('app').replaceChildren(page);
@@ -67,7 +68,7 @@ async function open() {
     started = true;
     if (!app.pretending) remember('pickle-started');
     listenToDragging(dayWindowShown, TALL);
-    start({ now, timeline, list, summary, settings }, idle);
+    start({ now, timeline, list, tasks, medicines, summary, settings }, idle);
     listenForPumping(() => !busy());
     listenForMedicines(() => !busy());
     listenForTasks(() => !busy());

@@ -1,7 +1,8 @@
 /**
  * Small documents beside the log, such as the tasks: the same as PrivateSpace on Android (privately/PrivateSpace.kt). Each is { id, type, json, at, updatedAt, addedBy }: a plain object by
  * id, what sort of thing it is in small letters, the moment it is about, its version, and whoever saved it first. Of two changes to the same one the newest wins as a whole, so whatever can
- * change by itself is a document of its own. Leave fields you don't know where they are, as a later version may have written them.
+ * change by itself is a document of its own. A phone whose person can only change their own things writes over nobody else's: [change], [delete] and [undo] do nothing then, and [save] gives back
+ * what is there, with nothing to undo. Leave fields you don't know where they are, as a later version may have written them.
  *
  * `log.space(topic)` gives one of these. Its documents reach everyone in the shared log, and are kept and sent as safely as the entries (js/share/ledger.js). A topic for only some of them,
  * in a room and with a key of its own, would be another class with these functions, and nothing that uses one would have to change.
@@ -21,7 +22,7 @@ export class Space {
   /** Saves something new, or in place of what [id] was, and resolves to { document, undo } once it is safely on this phone; sending goes on by itself. [json] is written as a whole: see [change]. */
   async save(type, json, at, id = crypto.randomUUID()) {
     if (!TYPE.test(type) || !NAME.test(id) || JSON.stringify(json).length > LONGEST) throw new TypeError('Not a document')
-    return this.write(id, (old) => ({ id, type, json, at, addedBy: old?.addedBy ?? null }))
+    return (await this.write(id, (old) => ({ id, type, json, at, addedBy: old?.addedBy ?? null }))) ?? { document: this.byId(id), undo: null }
   }
 
   /** Changes the newest version of [id], with nothing in between, and its moment if [at] is given. Null, and nothing is written, if it isn't there or [edit] gives null. */

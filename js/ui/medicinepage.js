@@ -3,7 +3,7 @@ import { h } from './dom.js';
 import { pill } from './bits.js';
 import { app, ask, openSheet } from './shell.js';
 import { dueCard, under } from './medicines.js';
-import { book, change, isLooking, lookingLine, take } from './medicinetaking.js';
+import { book, change, isLooking, lingering, lookingLine, take } from './medicinetaking.js';
 import { openMedicineEditor } from './medicineeditor.js';
 import { openTick, whenTaken } from './medicinetick.js';
 import { folds, grid, heading, howMuch, nice, notice, quiet, top, typedList } from './medicineparts.js';
@@ -72,7 +72,7 @@ export function openMedicine(id) {
         isUnchecked && h('section', { class: 'card', key: 'check' }, h('h2', { class: 'title' }, 'Check it against the box'), h('p', null, IS_THE_BOX), typedList(medicine, medicines, now),
           may ? h('div', { class: 'row either' }, pill('Change it', edit), pill('It matches the box', () => change(book().check(medicine), `Checked: ${name}`), { main: true })) : quiet('Someone who can change everything has to do that.')),
         toStart(book().all(now)).filter((one) => one.medicine.id === id).map((one) => startCard(one, now)),
-        it.due ? dueCard(it, now, { onPage: true }) : !isUnchecked && h('div', { class: 'stack', key: 'how-much' }, howMuch({ ...medicine, strength: '' })),
+        it.due ? dueCard(it, now, { onPage: true }) : lingering.get(id) ? dueCard(lingering.get(id), now, { onPage: true, isTaken: true }) : !isUnchecked && h('div', { class: 'stack', key: 'how-much' }, howMuch({ ...medicine, strength: '' })),
         !isUnchecked && h('div', { class: 'medicine-lines', key: 'lines' }, h('p', null, planWords(medicine.plan)), quiet(under(it, now), 'under'), quiet(leftWords(it), 'left'), neededWords(it, now).map((words) => h('p', { key: words }, words)), isNeeded && quiet(lastTaken(it, now, book().name), 'last')),
         isNeeded && it.stage === 'on' && h('div', { class: 'stack', key: 'now' }, lookingLine(id), picking !== null ? whenTaken(picking, now, pick, (time) => { pick(null); take(medicine, null, time); })
           : [pill('Taken now', () => take(medicine, null), { main: true, disabled: isLooking() }), pill('Taken at another time', () => pick(now), { quiet: true })]),

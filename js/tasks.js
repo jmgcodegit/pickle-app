@@ -147,12 +147,12 @@ const isFor = (it, me) => it.people?.some((id) => me.has(id)) === true
 export class TaskRights {
   constructor(me = new Set(), everything = true, all = true) { Object.assign(this, { me, everything, all }) }
 
-  /** [limited] are the helpers (js/rights.js). What one of them says about this doesn't count. @param {Set<string>} me @param {Set<string>} limited @param {Sees[]} said */
+  /** [limited] are the helpers (js/rights.js). What one of them says about this doesn't count. Until somebody has said something, they see all. @param {Set<string>} me @param {Set<string>} limited @param {Sees[]} said */
   static of(me, limited, said) {
     const everything = ![...me].some((it) => limited.has(it))
     // Said twice at the same moment, the smaller counts.
     const [newest] = said.filter((it) => me.has(it.person) && !limited.has(it.by)).sort((a, b) => b.at - a.at || a.all - b.all)
-    return new TaskRights(me, everything, everything || newest?.all === true)
+    return new TaskRights(me, everything, everything || newest?.all !== false)
   }
 
   sees(it) { return this.everything || this.#isTheirs(it) || (!it.task.onlyThem && (this.all || it.people === null)) }

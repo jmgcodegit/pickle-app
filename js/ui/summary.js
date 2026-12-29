@@ -9,7 +9,7 @@ import { guideRows, openGuide } from './guide.js';
 import { typicalRow } from './typical.js';
 import { openEditor } from './editor.js';
 import { openAsk } from './ask.js';
-import { TASKS, openTasks } from './tasks.js';
+import { TASKS } from './tasks.js';
 import { openHandover } from './handover.js';
 import { openMidwife } from './midwife.js';
 import { askedRow, openQuestions } from './questions.js';
@@ -111,7 +111,7 @@ const latestCard = (rows, now) => h('section', { class: 'card latest', key: 'lat
     return h('div', { key: id }, h('dt', null, icon(...(id === 'feed' && entry ? pictureOf(entry) : LATEST[id])), label), h('dd', null, h('b', { class: when ? null : 'muted' }, ago), when && h('span', { class: 'muted small line' }, [when, detail].filter(Boolean).join(' · '))));
   })),
   rows.some(({ entry, isRunning }) => entry && !isRunning && now - entry.start > 12 * HOUR) && h('p', { class: 'muted small' }, 'Something since then may not have been logged.'),
-  h('div', { class: 'row either' }, pill('Hand over', () => openHandover(), { icon: 'clipboard-list', quiet: true }), pill(TASKS, () => openTasks(), { icon: 'circle-check', quiet: true })));
+  h('div', { class: 'row either' }, pill('Hand over', () => openHandover(), { icon: 'clipboard-list', quiet: true }), pill(TASKS, () => go('tasks'), { icon: 'circle-check', quiet: true })));
 
 /** Two rows of four, so that every one is in sight and big enough for a thumb. */
 function periods() {

@@ -1,18 +1,18 @@
-/** Medicines: the list, what is due, and what comes day by day. Only on phones that are in the private space. js/medicines.js has the rules, js/medicinewords.js the words; nothing here
+/** Medicines: the list, which is a place in the bar, what is due, and what comes day by day. Only on phones that are in the private space. js/medicines.js has the rules, js/medicinewords.js the words; nothing here
  * says how much, how often or whether, but what somebody typed from the label. In the same words and order as in the Android app (ui/medicines/MedicinesPage.kt). */
 import { h } from './dom.js';
 import { icon } from './pictures.js';
 import { choices, pill } from './bits.js';
-import { app, openSheet, tell } from './shell.js';
+import { app, go, openSheet, refresh, tell } from './shell.js';
 import { onThis } from './device.js';
 import { openMedicine, startCard } from './medicinepage.js';
 import { openMedicineEditor } from './medicineeditor.js';
 import { openPaste } from './medicinepaste.js';
 import { openTick } from './medicinetick.js';
 import { isRemindingOfMedicines, openMedicineReminders } from './medicineremind.js';
-import { book, change, isLooking, lookingLine, skip, take } from './medicinetaking.js';
+import { book, change, isLooking, lingering, lookingLine, skip, take } from './medicinetaking.js';
 import { dayLabel, folds, heading, howMuch, nice, notice, quiet, small, tickLabel, tickPicture, tickSays, top, wayTo } from './medicineparts.js';
-import { openPrivate } from './private.js';
+import { EVERYONE_CAN, openPrivate } from './private.js';
 import { showsMedicines } from './prefs.js';
 import { lastOne, tickDays, toStart, tooNear } from '../medicinetimes.js';
 import { atWhen, awayWords, dueWords, endWords, lastTaken, medicineLine, medicinesText, missedWords, neededWords, planWords, startWords, tooNearWords, twiceWords } from '../medicinewords.js';
@@ -48,13 +48,13 @@ export function under(it, now) {
   return `Starts after ${other?.name ?? 'one that isn’t here any more'}${last ? `, whose last one is ${atWhen(last.at, now)}` : ''}`;
 }
 
-/** What is due now, with all that has to be known to take it, and the two answers under the thumb. */
-export function dueCard(it, now, { onPage = false } = {}) {
+/** What is due now, with all that has to be known to take it, and the two answers under the thumb. [isTaken]: a moment ago, and it is about to go. */
+export function dueCard(it, now, { onPage = false, isTaken = false } = {}) {
   const { medicine, due } = it;
   const { id, name } = medicine;
   const inside = [!onPage && h('b', { class: 'line title' }, name), h('span', { class: 'is-due line' }, [due.part, dueWords(due, now)].filter(Boolean).join('. ')), howMuch(medicine)];
-  return h('section', { class: 'card medicine-card', key: `due ${id}`, 'aria-label': `${name}, due` }, onPage ? h('div', { class: 'medicine' }, h('span', null, inside)) : h('button', { class: 'medicine', onclick: () => openMedicine(id) }, h('span', null, inside)), lookingLine(id),
-    h('div', { class: 'row either' }, pill('Skip', () => skip(medicine, due), { disabled: isLooking(), label: `Skip ${name}` }), pill('Taken', () => take(medicine, due), { main: true, disabled: isLooking(), label: `${name} is taken` })));
+  return h('section', { class: 'card medicine-card', key: `due ${id}`, 'aria-label': isTaken ? `${name}, taken` : `${name}, due`, 'data-lingers': isTaken }, onPage ? h('div', { class: 'medicine' }, h('span', null, inside)) : h('button', { class: 'medicine', onclick: () => openMedicine(id) }, h('span', null, inside)), lookingLine(id),
+    isTaken ? h('div', { class: 'is-taken', 'data-tick': `due ${id}` }, icon('circle-check', 'accent'), 'Taken') : h('div', { class: 'row either' }, pill('Skip', () => skip(medicine, due), { disabled: isLooking(), label: `Skip ${name}` }), pill('Taken', () => take(medicine, due), { main: true, disabled: isLooking(), label: `${name} is taken` })));
 }
 
 function neededCard(it, now) {
@@ -75,7 +75,7 @@ function comingDays(all, now, week, turn) {
   const row = ({ medicine, tick }) => {
     const { state, doses: done } = tick;
     const about = [tickLabel(tick), state === 'skipped' && 'skipped', state === 'open' && 'not logged', medicine.amount].filter(Boolean).join(', ');
-    return h('button', { class: 'day-row', key: `${medicine.id} ${tick.slot?.name ?? ''} ${tick.at}`, 'aria-label': `${medicine.name}, ${tickLabel(tick)}, ${tickSays(tick)}`, onclick: () => openTick(medicine.id, tick.at) },
+    return h('button', { class: 'day-row', key: `${medicine.id} ${tick.slot?.name ?? ''} ${tick.at}`, 'data-tick': done.at(-1)?.id, 'aria-label': `${medicine.name}, ${tickLabel(tick)}, ${tickSays(tick)}`, onclick: () => openTick(medicine.id, tick.at) },
       tickPicture(tick), h('span', null, h('b', { class: done.length ? 'muted line' : 'line' }, medicine.name), h('span', { class: 'muted small line' }, about)));
   };
   return [...[...days].map(([day, them]) => h('section', { class: 'medicine-day', key: day }, heading(dayLabel(day, now, true)), them.length ? them.sort((a, b) => a.tick.at - b.tick.at || byName(a, b)).map(row) : quiet('Nothing planned'))),
@@ -86,69 +86,76 @@ function whoSees(now) {
   const { state, waitingToBeSent, hearing } = app.log.privately;
   const isUnsent = waitingToBeSent > 0 && (hearing.heard === null || now - hearing.heard > 2 * MINUTE);
   return [
-    state.within === 'IN' ? wayTo(`Everyone you choose can see this: ${listed(state.names, 9)}`, state.mayChoose ? 'Nobody else in the log can. Tap to change that' : 'Nobody else in the log can', openPrivate, 'who')
-      : state.mayChoose ? wayTo(onThis('Only on this phone'), 'Choose who else can see it, person by person', openPrivate, 'who') : quiet(onThis('Only on this phone.'), 'who'),
+    state.everyone ? wayTo(EVERYONE_CAN, state.mayChoose ? 'Tap to leave somebody out' : 'Whoever joins later as well', openPrivate, 'who')
+      : state.within === 'IN' ? wayTo(`Everyone you choose can see this: ${listed(state.names, 9)}`, state.mayChoose ? 'Nobody else in the log can. Tap to change that' : 'Nobody else in the log can', openPrivate, 'who')
+      : state.mayChoose ? wayTo(onThis('Only on this phone'), 'Let everyone in the log see it, or choose who can', openPrivate, 'who') : quiet(onThis('Only on this phone.'), 'who'),
     isUnsent && notice('What was logged here last hasn’t reached the other phones yet. Tell them, so that nobody gives it twice.', 'unsent'),
   ];
 }
 
-export function openMedicines() {
-  let week = false;
-  app.log.privately.look();
-  const fold = folds(() => sheet.draw());
+let week = false;
+let fold = folds(refresh);
 
-  const sheet = openSheet('Medicines', () => {
-    const close = () => sheet.close();
-    if (!isOpen()) return [top('Medicines', { onClose: close }), h('div', { class: 'body' }, h('p', null, onThis('This phone isn’t among those that see the medicines. Whoever decides about that can let it in: on their phone, under Settings, Sharing, The private space.')))];
-    const now = Date.now();
-    const { mayChange, isEmpty, read } = book();
-    const { medicines, doses, unreadable, whose } = read;
-    const all = [...standings(now)].sort(byName);
-    const at = (...stages) => all.filter((it) => stages.includes(it.stage));
-    const row = (it, words) => wayTo(it.medicine.name, words, () => openMedicine(it.medicine.id), it.medicine.id);
-    const part = (name, them, show) => them.length > 0 && h('section', { class: 'medicine-group', key: name }, heading(name), them.map(show));
-    const missed = all.flatMap((it) => { const words = missedWords(it.missed, now); return words ? [`${it.medicine.name}: ${small(words)}`] : []; });
-    const isPlural = unreadable > 1;
-    const over = at('over', 'stopped');
-    const isAway = at('on').map((it) => awayWords(it.medicine, now)).find(Boolean);
-    return [
-      top(medicinesTitle(), { onClose: close }),
-      h('div', { class: 'body medicines' }, whoSees(now),
-        unreadable > 0 && notice(onThis(`${isPlural ? `${unreadable} medicines` : 'One medicine'} can’t be shown on this phone. A newer version of the app wrote ${isPlural ? 'them' : 'it'}. Close this app and open it again to update it.`), 'unreadable'),
-        isEmpty ? [h('p', null, 'Write down what is on each box: what it is called, how much to take and when. Then everyone you choose can see when the next one is due, and tick it off.'), quiet(ABOUT_MEDICINES)] : [
-          !isRemindingOfMedicines() && all.some((it) => it.due || it.next) && h('section', { class: 'card', key: 'no-reminders' }, h('p', null, onThis('This phone doesn’t remind of medicines.')), pill(onThis('Remind me on this phone'), openMedicineReminders)),
-          toStart(all).map((it) => startCard(it, now)),
-          all.filter((it) => it.twice).map((it) => h('section', { class: 'card', key: `twice ${it.medicine.id}` }, h('p', null, `${it.medicine.name}: ${nice(twiceWords(it.twice, now, book().name))}`), pill('Look at it', () => openMedicine(it.medicine.id)))),
-          isAway && notice(nice(isAway), 'away'),
-          part('Due', all.filter((it) => it.due).sort((a, b) => a.due.at - b.due.at), (it) => dueCard(it, now)),
-          part('To check against the box', at('unchecked'), (it) => row(it, 'Nobody is reminded of it until that is done')),
-          missed.length > 0 && h('section', { class: 'card', key: 'missed' }, missed.map((words) => h('p', { key: words }, words)), quiet(MISSED_DOSE)),
-          part('When needed', at('on').filter((it) => it.medicine.plan.how === 'needed'), (it) => neededCard(it, now)),
-          comingDays(all, now, week, () => { week = !week; sheet.draw(); }),
-          tooNear(medicines, doses, now).slice(0, 3).map((it) => quiet(tooNearWords(it, now), tooNearWords(it, now))),
-          part('All of them', at('on', 'to_come', 'waiting'), (it) => row(it, [planWords(it.medicine.plan), under(it, now)].filter(Boolean).join('. '))),
-          over.length > 0 && fold(`Finished (${over.length})`, null, () => over.map((it) => row(it, nice(lastTaken(it, now, book().name)))), { key: 'finished' }),
-          h('div', { key: 'ways' }, wayTo(onThis('Reminders on this phone'), isRemindingOfMedicines() ? 'On' : 'Off', openMedicineReminders), wayTo('More', 'Signs that can’t wait, whom to ask, and sharing the list', openMore), mayChange && wayTo('Whose medicines', whose?.trim() || 'Nobody has said', openWhose)),
-          quiet(ABOUT_MEDICINES),
-        ]),
-      mayChange && h('div', { class: 'foot' }, h('div', { class: 'row either' }, pill('Paste a list', openPaste, { icon: 'clipboard-paste' }), pill('Add one', () => openMedicineEditor(), { icon: 'plus', main: isEmpty }))),
-    ];
-  }, { whole: true, tells: true });
-  // Asked once.
-  if (isOpen() && book().isEmpty && book().read.whose === null && book().mayChange) openWhose();
+export const medicines = {
+  class: 'padded standing', name: 'Medicines', view,
+  entered: (again) => { if (!again) { week = false; fold = folds(refresh); } app.log.privately.look(); },
+  isAway: () => !isOpen(),
+  sign: () => (isAnyDue() ? { dot: true, says: 'something is due' } : null),
+};
+/** Whether anything is to be taken now. */
+export const isAnyDue = (now = Date.now()) => hasMedicines() && standings(now).some((it) => it.due);
+
+/** Until somebody has said whose they are, that is asked before the first one. */
+const asking = (then) => () => (book().isEmpty && book().read.whose === null ? openWhose(then) : then());
+
+function view() {
+  const now = Date.now();
+  const { mayChange, isEmpty, read } = book();
+  const { medicines, doses, unreadable, whose } = read;
+  const all = [...standings(now)].sort(byName);
+  const at = (...stages) => all.filter((it) => stages.includes(it.stage));
+  const row = (it, words) => wayTo(it.medicine.name, words, () => openMedicine(it.medicine.id), it.medicine.id);
+  const part = (name, them, show) => them.length > 0 && h('section', { class: 'medicine-group', key: name }, heading(name), them.map(show));
+  const missed = all.flatMap((it) => { const words = missedWords(it.missed, now); return words ? [`${it.medicine.name}: ${small(words)}`] : []; });
+  const isPlural = unreadable > 1;
+  const over = at('over', 'stopped');
+  const isAway = at('on').map((it) => awayWords(it.medicine, now)).find(Boolean);
+  return h('div', { class: 'standing-page' },
+    h('h1', { class: 'large-title' }, medicinesTitle()),
+    h('div', { class: 'body medicines' }, whoSees(now),
+      unreadable > 0 && notice(onThis(`${isPlural ? `${unreadable} medicines` : 'One medicine'} can’t be shown on this phone. A newer version of the app wrote ${isPlural ? 'them' : 'it'}. Close this app and open it again to update it.`), 'unreadable'),
+      isEmpty ? [h('p', null, 'Write down what is on each box: what it is called, how much to take and when. Then everyone who can see this sees when the next one is due, and can tick it off.'), mayChange && whose !== null && wayTo('Whose medicines', whose.trim() || 'Nobody has said', () => openWhose()), quiet(ABOUT_MEDICINES)] : [
+        !isRemindingOfMedicines() && all.some((it) => it.due || it.next) && h('section', { class: 'card', key: 'no-reminders' }, h('p', null, onThis('This phone doesn’t remind of medicines.')), pill(onThis('Remind me on this phone'), openMedicineReminders)),
+        toStart(all).map((it) => startCard(it, now)),
+        all.filter((it) => it.twice).map((it) => h('section', { class: 'card', key: `twice ${it.medicine.id}` }, h('p', null, `${it.medicine.name}: ${nice(twiceWords(it.twice, now, book().name))}`), pill('Look at it', () => openMedicine(it.medicine.id)))),
+        isAway && notice(nice(isAway), 'away'),
+        part('Due', [...all.filter((it) => it.due), ...lingering.all.filter((was) => all.some((it) => it.medicine.id === was.medicine.id && !it.due))].sort((a, b) => a.due.at - b.due.at), (it) => dueCard(it, now, { isTaken: !all.includes(it) })),
+        part('To check against the box', at('unchecked'), (it) => row(it, 'Nobody is reminded of it until that is done')),
+        missed.length > 0 && h('section', { class: 'card', key: 'missed' }, missed.map((words) => h('p', { key: words }, words)), quiet(MISSED_DOSE)),
+        part('When needed', at('on').filter((it) => it.medicine.plan.how === 'needed'), (it) => neededCard(it, now)),
+        comingDays(all, now, week, () => { week = !week; refresh(); }),
+        tooNear(medicines, doses, now).slice(0, 3).map((it) => quiet(tooNearWords(it, now), tooNearWords(it, now))),
+        part('All of them', at('on', 'to_come', 'waiting'), (it) => row(it, [planWords(it.medicine.plan), under(it, now)].filter(Boolean).join('. '))),
+        over.length > 0 && fold(`Finished (${over.length})`, null, () => over.map((it) => row(it, nice(lastTaken(it, now, book().name)))), { key: 'finished' }),
+        h('div', { key: 'ways' }, wayTo(onThis('Reminders on this phone'), isRemindingOfMedicines() ? 'On' : 'Off', openMedicineReminders), wayTo('More', 'Signs that can’t wait, whom to ask, and sharing the list', openMore), mayChange && wayTo('Whose medicines', whose?.trim() || 'Nobody has said', () => openWhose())),
+        quiet(ABOUT_MEDICINES),
+      ]),
+    mayChange && h('div', { class: 'foot page-foot' }, h('div', { class: 'row either' }, pill('Paste a list', asking(openPaste), { icon: 'clipboard-paste' }), pill('Add one', asking(() => openMedicineEditor()), { icon: 'plus', main: isEmpty }))));
 }
 
-function openWhose() {
+/** [then]: what was wanted when this got in between. It goes on without an answer as well. */
+function openWhose(then = null) {
   let name = book().read.whose ?? '';
   const usual = [...new Map([...book().names, 'Mum'].map((it) => [it.toLowerCase(), it])).values()];
   const set = (next) => { name = next; sheet.draw(); };
   const save = async () => { if (name.trim() && (await change(book().say(name), `${nice(name.trim())}: on the list as whose they are`))) sheet.close(); };
+  let isLeft = false;
   const sheet = openSheet('Whose medicines are these?', () => [
-    top('Whose medicines are these?', { onBack: () => sheet.close() }),
+    top('Whose medicines are these?', { onBack: () => { isLeft = true; sheet.close(); } }),
     h('div', { class: 'body medicines' }, quiet('So that everyone who helps knows whom they are for.'), h('div', { class: 'two-by-two' }, choices('Whose', usual.map((it) => [it, it]), name.trim(), set, { wrap: true })),
       h('label', { class: 'labelled' }, h('span', null, 'Or somebody else'), h('input', { class: 'field', value: name, maxlength: 30, autocapitalize: 'words', autocomplete: 'off', enterkeyhint: 'done', oninput: (e) => set(e.target.value), onkeydown: (e) => e.key === 'Enter' && e.target.blur() }))),
-    h('div', { class: 'foot' }, pill('Save', save, { main: true, disabled: !name.trim() })),
-  ], { whole: true, tells: true });
+    h('div', { class: 'foot' }, then && pill('Say it later', () => sheet.close(), { quiet: true }), pill('Save', save, { main: true, disabled: !name.trim() })),
+  ], { whole: true, tells: true, onAway: () => (isLeft = true), onClosed: () => { if (!isLeft) then?.(); } });
 }
 
 /** What can't wait stands first. It has numbers to call, which have to be legible in Ember too. */
@@ -173,25 +180,25 @@ function openMore() {
 
 // Elsewhere
 
-/** What the first screen says of them: { text, isDue }, or null where there is nothing to say. */
+/** What the first screen says of them, only while something is due, or somebody has to say whether one starts. */
 function lineWords(now) {
   if (!hasMedicines() || !showsMedicines()) return null;
   const all = standings(now);
   const line = medicineLine(all, now);
   const [start] = toStart(all);
-  return !line?.isDue && start ? { text: nice(startWords(start)), isDue: true } : line;
+  return line?.isDue ? line.text : start ? nice(startWords(start)) : null;
 }
-/** One quiet line on the first screen, on phones that are in: the next, or what is due. */
+/** One line on the first screen, on phones that are in. */
 export function medicinesLine(now) {
-  const line = lineWords(now);
-  return line && h('button', { class: `next-pump next-medicine${line.isDue ? ' due-now' : ''}`, key: 'next-medicine', onclick: openMedicines }, icon('pill', 'medicine'), h('span', null, line.text), icon('chevron-right', 'muted', 'small'));
+  const words = lineWords(now);
+  return words && h('button', { class: 'next-pump next-medicine due-now', key: 'next-medicine', onclick: () => go('medicines') }, icon('pill', 'medicine'), h('span', null, words), icon('chevron-right', 'muted', 'small'));
 }
 /** For its row in the settings. */
-export const medicinesInBrief = () => (hasMedicines() ? onThis(`${medicinesTitle()}: what is due when, and reminders on this phone`) : 'What is due when, for Mum or anyone else. Only those you choose can see it.');
+export const medicinesInBrief = () => (hasMedicines() ? onThis(`${medicinesTitle()}: what is due when, and reminders on this phone`) : 'What is due when, for Mum or anyone else.');
 
 /** From the reminder: the app is opened at #medicines, or told by its service worker if it is open already. */
 export function listenForMedicines(canOpen) {
-  const open = () => { if (canOpen() && isOpen()) openMedicines(); };
+  const open = () => { if (canOpen()) go('medicines'); };
   const look = () => {
     if (location.hash !== '#medicines') return;
     history.replaceState(null, '', location.pathname + location.search);

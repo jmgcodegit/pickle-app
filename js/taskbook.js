@@ -1,5 +1,5 @@
 /**
- * The tasks in the shared log. Every change goes through here, and is refused (null) if this person may not make it. As with the log itself that keeps someone from doing it by
+ * The tasks in the shared log. Every change goes through here, and is refused (null) if this person may not make it; the store looks once more (js/share/ledger.js, mayTurn). As with the log itself that keeps someone from doing it by
  * mistake, not someone who sets out to. As in the Android app (tasks/TaskBook.kt). The rules are in js/tasks.js, and the documents in log.space('tasks').
  */
 import { helpers } from './rights.js'
@@ -151,7 +151,7 @@ export class TaskBook {
   /** False if any of it has been changed since. */
   async undo({ undo }) {
     let all = true
-    for (const one of undo.toReversed()) if (!(await this.#space.undo(one))) all = false
+    for (const one of undo.toReversed()) if (one && !(await this.#space.undo(one))) all = false
     return all
   }
 

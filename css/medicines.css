@@ -1,6 +1,8 @@
 /* Medicines: the list, one of them with its days, typing one in and holding it against its box. */
 :root { --medicine: #a3b48c; } :root[data-colours='day'] { --medicine: #58692f; } :root[data-colours='ember'] { --medicine: #8d6a3f; }
 .icon.medicine { color: var(--medicine); }
+/* Where the two answers were, for the moment before it goes. */
+.is-taken { min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--accent); font-weight: 600; } .is-taken .icon { width: 1.65rem; height: 1.65rem; }
 .is-due { color: var(--accent); font-weight: 600; } .next-medicine.due-now > span { font-weight: 600; }
 .body.medicines { gap: 14px; } .body.medicines > * { flex: none; } .body.medicines ~ .foot .row.either > * { flex-basis: 7.4rem; } .medicines .card { gap: 12px; padding: 16px 18px; } .medicines > .stack, .medicines .medicine-fold > .stack { gap: 12px; }
 .medicine-heading { color: var(--accent); font-size: 1rem; font-weight: 600; padding-top: 6px; }

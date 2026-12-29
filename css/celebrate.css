@@ -1,0 +1,54 @@
+/* Something was ticked off (js/ui/celebrate.js). A layer above everything that takes no taps. Each piece has its own distance, size, turn and time, set there. */
+.cheer { position: fixed; inset: 0; z-index: 40; width: auto; height: auto; max-width: none; max-height: none; margin: 0; border: 0; padding: 0; overflow: hidden; background: none; color: var(--text); }
+.cheer, .cheer * { pointer-events: none !important; }
+.cheer::backdrop { display: none; }
+
+.spot { position: absolute; left: var(--at-x); top: var(--at-y); }
+.spot > * { position: absolute; }
+/* The circle springs up, a little too far and back, and its tick is drawn as a hand would. In the end what is on the page is under it. */
+.ticked { width: var(--circle); height: var(--circle); left: calc(var(--circle) / -2); top: calc(var(--circle) / -2); overflow: visible; animation: tick-spring .52s both, cheer-out .2s .72s ease-in forwards; }
+.ticked circle { fill: var(--accent); }
+.ticked path { fill: none; stroke: var(--on-accent); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 1.2; animation: tick-draw .26s .11s cubic-bezier(.5, 0, .3, 1) both; }
+@keyframes tick-spring { 0% { transform: scale(.35); animation-timing-function: cubic-bezier(.2, .7, .3, 1); } 36% { transform: scale(1.34); animation-timing-function: ease-in-out; } 60% { transform: scale(.93); animation-timing-function: ease-in-out; } 80% { transform: scale(1.04); animation-timing-function: ease-in-out; } 100% { transform: none; } }
+/* Not quite nothing at first, or a round end would show as a dot before it begins. */
+@keyframes tick-draw { 0% { stroke-dashoffset: 1.1; opacity: 0; } 1% { opacity: 1; } 100% { stroke-dashoffset: 0; } }
+@keyframes cheer-out { to { opacity: 0; } }
+
+.ring { width: 96px; height: 96px; left: -48px; top: -48px; border-radius: 50%; border: 2px solid var(--accent); animation: ring-out .56s .05s cubic-bezier(.15, .7, .3, 1) both; }
+@keyframes ring-out { 0% { transform: scale(.25); opacity: 0; } 12% { opacity: .55; } 100% { transform: none; opacity: 0; } }
+
+.piece { color: var(--accent); }
+.piece.of-1 { color: var(--bottle); } .piece.of-2 { color: var(--ear); } .piece.of-3 { color: var(--pump); } .piece.of-4 { color: var(--wet); }
+.piece .icon { display: block; width: 100%; height: 100%; fill: currentColor; stroke-width: 1.5; } .piece .dot { display: block; width: 42%; height: 42%; margin: 29%; border-radius: 50%; background: currentColor; }
+.spot > .piece { width: var(--size); height: var(--size); left: calc(var(--size) / -2); top: calc(var(--size) / -2); animation: piece-out var(--time) var(--wait) cubic-bezier(.12, .72, .32, 1) both; }
+.spot > .piece > span { display: block; height: 100%; animation: piece-fall var(--time) var(--wait) cubic-bezier(.5, 0, .8, .6) both; }
+@keyframes piece-out { 0% { transform: translate(0, 0); opacity: 0; } 8% { opacity: 1; } 55% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)); opacity: 0; } }
+@keyframes piece-fall { 0% { transform: scale(.3); } 25% { transform: translateY(0) rotate(calc(var(--turn) * .3)) scale(1); } 100% { transform: translateY(var(--fall)) rotate(var(--turn)) scale(.7); } }
+
+/* By day the colours of the log are dark, for its letters. These are only for joy. */
+[data-colours='day'] .piece { color: #c4697a; } [data-colours='day'] .piece.of-1 { color: #dda53c; } [data-colours='day'] .piece.of-2 { color: #e79aa8; } [data-colours='day'] .piece.of-3 { color: #b384c9; } [data-colours='day'] .piece.of-4 { color: #6fb0ad; }
+
+/* At night and in Ember: the tick, the ring, and a few embers that rise and go out. */
+.calm .piece.piece.piece { color: var(--accent); } .calm .piece.piece.piece:is(.of-1, .of-3) { color: var(--bottle); } .calm .piece.piece.piece.of-2 { color: var(--ear); }
+.calm .piece .dot { width: 100%; height: 100%; margin: 0; }
+.calm .ring { width: 70px; height: 70px; left: -35px; top: -35px; border-width: 1.5px; opacity: .6; }
+.calm .ticked { animation-name: tick-settle, cheer-out; } @keyframes tick-settle { 0% { transform: scale(.6); opacity: 0; } 45% { transform: scale(1.1); opacity: 1; } 100% { transform: none; } }
+
+/* The last of it: she comes up from behind whatever is lowest, says it, and goes again. */
+.stage { position: absolute; left: var(--left); bottom: var(--ground); width: var(--width); height: 420px; max-height: calc(100% - var(--ground)); }
+.stage > .her { position: absolute; left: 0; right: 0; bottom: 0; height: 170px; overflow: hidden; }
+.her .elephant { position: absolute; bottom: -10px; left: max(10px, 50% - 186px); transform-origin: 50% 100%; animation: she-comes .62s both, she-sways 1.1s .62s ease-in-out both, she-goes .3s 2s cubic-bezier(.5, 0, .9, .5) forwards; }
+@keyframes she-comes { 0% { transform: translateY(105%); animation-timing-function: cubic-bezier(.2, .8, .3, 1); } 52% { transform: translateY(-9%) scaleY(1.04); animation-timing-function: ease-in-out; } 76% { transform: translateY(2%) scaleY(.98); animation-timing-function: ease-in-out; } 100% { transform: none; } }
+@keyframes she-sways { 30% { transform: rotate(-3deg); } 70% { transform: rotate(3deg); } }
+@keyframes she-goes { to { transform: translateY(110%); } }
+.stage > p { position: absolute; bottom: 48px; left: calc(max(10px, 50% - 186px) + 142px); max-width: min(230px, calc(100% - max(10px, 50% - 186px) - 152px)); padding: 13px 18px; border-radius: 22px 22px 22px 6px; background: var(--high); border: 1px solid var(--outline); box-shadow: 0 6px 24px #0006; font-size: min(1rem, 21px); font-weight: 600; line-height: 1.3;
+  transform-origin: 0 100%; animation: says .34s .3s cubic-bezier(.3, 1.5, .5, 1) both, cheer-out .22s 1.98s forwards; }
+.stage > p:empty { display: none; }
+@keyframes says { from { transform: scale(.6); opacity: 0; } }
+/* From the tip of her trunk, up and over. */
+.shower { position: absolute; bottom: 104px; left: calc(max(10px, 50% - 186px) + 14px); }
+.shower > .piece { position: absolute; width: var(--size); height: var(--size); animation: shower-out var(--time) var(--wait) linear both; }
+.shower > .piece > span { display: block; height: 100%; animation: shower-up var(--time) var(--wait) both; }
+@keyframes shower-out { 0% { transform: none; opacity: 0; } 6% { opacity: 1; } 68% { opacity: 1; } 100% { transform: translateX(var(--x)); opacity: 0; } }
+@keyframes shower-up { 0% { transform: scale(.3); animation-timing-function: cubic-bezier(.15, .6, .4, 1); } 45% { transform: translateY(var(--up)) rotate(calc(var(--turn) * .5)) scale(1); animation-timing-function: cubic-bezier(.6, 0, .9, .6); } 100% { transform: translateY(20px) rotate(var(--turn)) scale(.85); } }
+.proud.leaving { opacity: 0; transition: opacity .18s; }

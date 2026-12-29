@@ -1,4 +1,4 @@
-/** What every screen shares: the log, the four places, sheets, and the message about what was just done. */
+/** What every screen shares: the log, the places in the bar, sheets, and the message about what was just done. */
 import { setTracksSleep, tracksSleep } from './prefs.js';
 import { draw, h, morphChildren } from './dom.js';
 import { icon } from './pictures.js';
@@ -6,12 +6,15 @@ import { room, whenRoomChanges } from './size.js';
 import { onThis } from './device.js';
 import { action, badge, pill, stoolChoices } from './bits.js';
 import { offerAfter } from './meaning.js';
+import { hush } from './celebrate.js';
 import { NotAllowed, NotSaved } from '../log.js';
 import { managers, mayChange, whyNot } from './may.js';
 import { changeEntry, deleteEntry, isShakyTap, joinUndo, perform as domainPerform, undoing } from '../domain.js';
 
 const BANNER = 10_000;
-const PLACES = [['now', 'Now', 'house'], ['timeline', 'Timeline', 'chart-no-axes-gantt'], ['summary', 'Summary', 'clipboard-list'], ['settings', 'Settings', 'settings']];
+const PLACES = [['now', 'Now', 'house'], ['timeline', 'Timeline', 'chart-no-axes-gantt'], ['tasks', 'Tasks', 'circle-check'], ['medicines', 'Medicines', 'pill'], ['summary', 'Summary', 'clipboard-list']];
+/** What a message is kept clear of. */
+const FOOT = '.adding .pill, .page-foot';
 
 /** What stands side by side where there is room for it. The first gives the place its name. */
 const BESIDE = { two: { now: ['now', 'timeline'] }, three: { now: ['now', 'timeline', 'summary'], timeline: ['timeline', 'list'] } };
@@ -29,7 +32,7 @@ export const busy = () => sheets.length > 0 || Boolean(document.activeElement?.m
 /** Nobody is in the middle of anything, and nothing is being said. */
 export const isQuiet = () => !busy() && !banner;
 
-/** [views] maps each place to what draws it; [idle] is called whenever nothing is in the middle of being done. */
+/** [views] maps each place to what draws it: { class, name, view(), entered(again, at), settle(), sign(): what its button in the bar shows, { count } or { dot }, and { says } aloud, isAway(): whether this phone hasn't got it }; [idle] is called whenever nothing is in the middle of being done. */
 export function start(views, idle) {
   Object.assign(screens, views);
   whenIdle = idle;
@@ -79,18 +82,31 @@ function tick() {
 
 export function refresh() {
   if (!parts) return;
+  // It was taken from this phone while it was being looked at.
+  if (screens[app.place].isAway?.()) { app.place = 'now'; parts.page.replaceChildren(); }
   const columns = beside();
   parts.page.className = columns ? 'beside' : screens[app.place].class;
   draw(parts.page, columns ? columns.map((name) => h('section', { class: `pane ${screens[name].class}`, 'data-of': name, 'aria-label': screens[name].name, key: name }, screens[name].view())) : screens[app.place].view());
   drawBanner();
-  draw(parts.nav, ...[...PLACES.map(place), room() && app.keysButton?.()].filter(Boolean));
+  draw(parts.nav, ...[...PLACES.filter(([name]) => !screens[name].isAway?.()).map(place), ...(room() ? [settingsButton('place cog', h('span', null, 'Settings')), app.keysButton?.()] : [])].filter(Boolean));
   for (const sheet of sheets) sheet.draw();
 }
 
-const place = ([name, text, picture]) => h('button', { class: 'place', 'aria-current': app.place === name && 'page', onclick: () => go(name) }, icon(picture), h('span', null, text));
+function place([name, text, picture]) {
+  const { count = 0, dot = false, says = null } = screens[name].sign?.() ?? {};
+  return h('button', { class: 'place', key: name, 'aria-current': app.place === name && 'page', 'aria-label': says && `${text}, ${says}`, onclick: () => go(name) }, icon(picture), h('span', null, text),
+    count ? h('b', { class: 'count' }, count > 9 ? '9+' : String(count)) : dot && h('i', { class: 'dot' }));
+}
+
+/** The way to the settings: at the top of the first screen, or where the bar is at the side, at its foot. */
+export function settingsButton(name, ...inside) {
+  const isNew = Boolean(app.updateIsReady?.());
+  return h('button', { class: name, key: 'settings', 'aria-label': isNew ? 'Settings, an update is ready' : 'Settings', 'aria-current': app.place === 'settings' && 'page', onclick: () => go('settings') }, icon('settings', 'muted'), inside, isNew && h('i', { class: 'dot' }));
+}
 
 /** [at] is a part of that place to open, if it has any. */
 export function go(name, at = null) {
+  if (screens[name].isAway?.()) return;
   const again = app.place === name;
   app.place = name;
   for (const it of shown()) screens[it].entered?.(again, at);
@@ -167,7 +183,7 @@ function besideButtons(card) {
   const above = [...parts.page.querySelectorAll('.middle > *')].at(-1);
   const fits = tiles && (!above || box(tiles).top - box(above).bottom > card.offsetHeight + 16);
   const where = pane(tiles && !fits && isShown('timeline') ? 'timeline' : 'now');
-  const buttons = fits || where === parts.page ? tiles ?? where.querySelector('.adding .pill') : where.querySelector('.adding .pill');
+  const buttons = fits || where === parts.page ? tiles ?? where.querySelector(FOOT) : where.querySelector(FOOT);
   const { left, width } = box(where);
   const { height } = box(parts.root);
   const wide = Math.min(width - 32, 620);
@@ -175,11 +191,11 @@ function besideButtons(card) {
   Object.assign(card.style, { left: `${Math.round(left + (width - wide) / 2)}px`, right: 'auto', width: `${Math.round(wide)}px`, bottom: `${Math.round(up)}px` });
 }
 
-/** How far up the message goes: over the strip on the first screen, over Add on the timeline, else just over the microphone. */
+/** How far up the message goes: over the strip on the first screen, over Add on the timeline and among the tasks, else just over the microphone. */
 function aboveButtons() {
   const { height } = parts.page.parentNode.getBoundingClientRect();
   const nav = parts.nav.getBoundingClientRect().height + 32;
-  const tiles = parts.page.querySelector('.tiles, .adding .pill')?.getBoundingClientRect().top;
+  const tiles = parts.page.querySelector(`.tiles, ${FOOT}`)?.getBoundingClientRect().top;
   return Math.round(tiles === undefined ? nav : Math.min(Math.max(height - tiles + 6, nav), height - 220));
 }
 
@@ -297,5 +313,6 @@ export function perform(what) {
   const now = Date.now();
   if (last && isShakyTap(last.what, what, now - last.at)) return;
   last = { what, at: now };
+  if (what.type === 'stopFeed') hush();
   return carryOut(domainPerform(app.log.entries, [what], now, { me: app.log.me?.id ?? null }));
 }

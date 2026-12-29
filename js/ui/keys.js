@@ -8,7 +8,7 @@ import { goToToday, openAddHere, turn } from './timeline.js';
 import { sideTapped } from './now.js';
 import { tracksPumping, tracksSleep } from './prefs.js';
 import { openPump } from './pump.js';
-import { openTasks } from './tasks.js';
+import { medicines } from './medicines.js';
 import { isPaused } from '../domain.js';
 
 const KEY = 'pickle-keys';
@@ -35,13 +35,13 @@ const LOG = [
   ['N', 'Note', openNote],
   ['X', 'Pump (express milk)', openPump, tracksPumping],
   ['Z', 'Asleep, or awake again', () => perform({ type: app.log.running.sleep ? 'stopSleep' : 'startSleep' }), () => tracksSleep() || app.log.running.sleep],
-  ['O', 'Open the to-do list', () => openTasks()],
+  ['O', 'Open the to-do list', () => go('tasks')],
   ['S', 'Say or type what happened', () => app.say()],
   ['U', 'Undo the last thing', undoLast],
 ];
 const onTimeline = () => isShown('timeline');
 const LOOK = [
-  ['1', 'Now', () => go('now')], ['2', 'Timeline', () => go('timeline')], ['3', 'Summary', () => go('summary')], ['4', 'Settings', () => go('settings')],
+  ['1', 'Now', () => go('now')], ['2', 'Timeline', () => go('timeline')], ['3', 'Tasks', () => go('tasks')], ['4', 'Medicines', () => go('medicines'), () => !medicines.isAway()], ['5', 'Summary', () => go('summary')], ['6', 'Settings', () => go('settings')],
   ['←', 'The day before', () => turn(-1), onTimeline], ['→', 'The day after', () => turn(1), onTimeline],
   ['T', 'Back to today', goToToday, onTimeline], ['A', 'Add something on that day', openAddHere, onTimeline],
 ];
@@ -56,7 +56,7 @@ export function openKeys() {
   const sheet = openSheet('Keyboard', () => [
     h('div', { class: 'body' }, h('h2', { class: 'title' }, 'Keyboard'),
       h('div', { class: 'two' }, rows('To log', LOG.filter(([key]) => (key !== 'Z' || tracksSleep()) && (key !== 'X' || tracksPumping()))),
-        h('div', { class: 'stack loose' }, rows('To look', LOOK), rows('Anywhere', [['Enter', 'Save'], ['Esc', 'Close'], ['?', 'This list']]))),
+        h('div', { class: 'stack loose' }, rows('To look', LOOK.filter(([key]) => key !== '4' || !medicines.isAway())), rows('Anywhere', [['Enter', 'Save'], ['Esc', 'Close, or back to Now'], ['?', 'This list']]))),
       h('div', { class: 'section' }, h('p', null, 'Single keys'), choices('Single keys', [[true, 'On'], [false, 'Off']], isOn, (on) => { setOn(on); sheet.draw(); }),
         h('p', { class: 'muted small' }, 'Turn them off if you use voice control, or often hit a key by mistake. Enter and Esc still work.'))),
     h('div', { class: 'foot' }, pill('Close', () => sheet.close())),
@@ -93,6 +93,7 @@ function pressed(event) {
   if (choose(event)) return event.preventDefault();
   if (dialog) return void (!event.repeat && save(event, dialog) && event.preventDefault());
   if (event.ctrlKey || event.metaKey || event.altKey || isField(event.target) || !document.querySelector('nav')) return;
+  if (event.key === 'Escape' && !isShown('now')) { event.preventDefault(); return void go('now'); }
   const key = NAMES[event.key] ?? (event.key.length === 1 ? event.key.toUpperCase() : null);
   if (!key || !isOn || (event.repeat && !NAMES[event.key])) return;
   const found = key === '?' ? ['?', '', openKeys] : [...LOG, ...LOOK].find(([it]) => it === key);

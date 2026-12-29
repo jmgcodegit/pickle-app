@@ -71,7 +71,7 @@ export const tickPicture = ({ state }) => icon(...PICTURES[state], 'tick-picture
 export function grid(days, now, onTick) {
   const most = Math.min(4, Math.max(1, ...days.map((it) => it.ticks.length)));
   const today = dateOf(now);
-  const box = (day, tick) => h('button', { class: `tick-box is-${tick.state}`, key: `${tick.slot?.name ?? ''} ${tick.at}`, 'aria-label': `${dayLabel(day, now)}, ${tickLabel(tick)}, ${tickSays(tick)}`, onclick: () => onTick(tick) },
+  const box = (day, tick) => h('button', { class: `tick-box is-${tick.state}`, key: `${tick.slot?.name ?? ''} ${tick.at}`, 'data-tick': tick.doses.at(-1)?.id, 'aria-label': `${dayLabel(day, now)}, ${tickLabel(tick)}, ${tickSays(tick)}`, onclick: () => onTick(tick) },
     // "am" on a line of its own: four times a day have to fit side by side.
     tickPicture(tick), h('span', null, clock(tick.at).split('\u00A0').map((it) => h('span', { class: 'line' }, it))));
   return h('div', { class: `tick-grid of-${most}`, key: 'grid' }, days.map(({ day, ticks }) => h('div', { class: 'tick-day', key: day, role: 'group', 'aria-label': dayLabel(day, now, true) },

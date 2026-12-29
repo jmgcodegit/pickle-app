@@ -1,4 +1,5 @@
-import { Rights, adminOf, helpers, stepUp } from '../rights.js'
+import { Rights, adminOf, helpers, samePerson, stepUp } from '../rights.js'
+import { DEED, SEES, deedOf } from '../tasks.js'
 import { PRIVATE, PRIVATE_DOC, PRIVATE_LOG, bodyOf, deletedAcross, isDocument, isHousekeeping, isKeptBack, isMark, isPrivate, move, outside, twinOf } from '../private.js'
 import { idOfDoc, insideOf, isIdOfDoc } from './doc.js'
 import { KNOWS_ADMIN, compare, idOf, idOfRole, isBeside, isHanded, isNewStool, itemText, versionOf } from './item.js'
@@ -147,6 +148,10 @@ export async function writeDoc(t, topic, id, change, version = null) {
   const before = shown(kept)
   const next = change(before)
   if (next === before) return null
+  if (!(await mayTurn(t, topic, before, next))) {
+    if ((await rights(t)).isHelper) return null
+    await keepBefore(t, kept)
+  }
   const me = (await settings(t)).me || null
   const updatedAt = Math.max(Date.now(), (kept?.updatedAt ?? -1) + 1)
   const doc = next ? { topic, id, type: next.type, at: next.at, json: JSON.stringify(next.json), updatedAt, addedBy: next.addedBy ?? (before ? null : me) } : { topic, id, gone: true, updatedAt }
@@ -155,11 +160,62 @@ export async function writeDoc(t, topic, id, change, version = null) {
   return { document: next ? shown(doc) : null, before, version: updatedAt }
 }
 
+/** The topic of js/taskbook.js. */
+const TASKS = 'tasks'
+/** How somebody else's document was before this phone changed or deleted it, for as long as that hasn't been sent. */
+const WAS = 'was '
+
+/**
+ * Whether someone who can only change their own things may turn the document [before] into [after], both as [shown] gives them out; null is not there. The rules are those of
+ * TaskRights in js/tasks.js, as far as they are about writing over something. As Ledger.mayTurn on Android.
+ */
+async function mayTurn(t, topic, before, after) {
+  const { me } = await settings(t)
+  const people = await t.all('people')
+  const isMine = (person) => Boolean(me && person) && samePerson(me, person, people)
+  // Who sees what is for others to say.
+  if (topic === TASKS && [before, after].some((it) => it?.type === SEES)) return false
+  if (!before || isMine(before.addedBy)) return true
+  if (topic !== TASKS || before.type !== DEED) return false
+  const deed = (it) => (it?.type === DEED ? deedOf(it.id, it.at, it.addedBy, it.json) : null)
+  const [old, next] = [deed(before), deed(after)]
+  if (!old || (after && (next?.did !== old.did || next.task !== old.task))) return false
+  // Anyone who does the task ticks its steps, also those that someone else had ticked. With one's own task goes all that was written about it.
+  if (old.did === 'ticked' || isMine(old.who)) return true
+  const task = shown((await t.get('kept', docRow(topic, old.task)))?.value)
+  return !task || isMine(task.addedBy)
+}
+
+/** Before [doc] is changed or deleted here, as only someone who can change everything may. This phone may turn out not to be theirs. */
+async function keepBefore(t, doc) {
+  if (doc && !doc.gone && (await settings(t)).me && !(await t.get('kept', WAS + rowOf(doc)))) await keep(t, WAS + rowOf(doc), doc)
+}
+
+/** Whether there is anything to be taken back, in [kept], all rows of that store. */
+export const isBefore = (id) => id.startsWith(WAS)
+
+/**
+ * For a phone whose person can only change their own things: puts others' documents back to how they were, if it changed them before it had heard of that and hasn't sent it yet.
+ * They stay in the queue, so that whatever is newer elsewhere comes back. It is done here, before anything goes out, because no other phone could: what travels doesn't say who
+ * wrote a version, only who added the document.
+ */
+export async function takeBack(t) {
+  if (!(await rights(t)).isHelper) return
+  for (const { id, value } of (await t.all('kept')).filter((it) => isBefore(it.id))) {
+    await keep(t, rowOf(value), value)
+    t.put('unsent', { id: idOfDoc(value) })
+    t.delete('kept', id)
+  }
+}
+
 async function receiveDocs(t, theirs) {
   for (const doc of theirs) {
     const mine = (await t.get('kept', rowOf(doc)))?.value
     const order = mine ? compare({ doc }, { doc: mine }) : 1
-    if (order > 0) await keep(t, rowOf(doc), doc)
+    if (order > 0) {
+      await keep(t, rowOf(doc), doc)
+      t.delete('kept', WAS + rowOf(doc))
+    }
     if (order < 0) t.put('unsent', { id: idOfDoc(doc) })
   }
 }
@@ -383,7 +439,10 @@ export async function markSent(t, sent) {
       : item.doc ? await t.get('kept', rowOf(item.doc)).then((row) => row && { doc: row.value })
       : item.claim || item.phone ? (await adminBook(t)).lines.find((it) => idOf(it.item) === id)?.item
       : item.person ? await t.get('people', id).then((person) => person && { person }) : await here(t, id)
-    if (mine && compare(mine, item) === 0) drop(t, 'unsent', id)
+    if (mine && compare(mine, item) === 0) {
+      drop(t, 'unsent', id)
+      if (item.doc) t.delete('kept', WAS + rowOf(item.doc))
+    }
   }
 }
 

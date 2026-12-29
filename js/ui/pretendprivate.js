@@ -9,12 +9,13 @@ export class PretendPrivate {
   #rows = new Map();
   #inside;
   version = 0;
-  /** ?private=in, deciding (elsewhere), new (someone has a new phone), changed (a new key) or out. Otherwise nobody has been chosen. */
+  /** ?private=everyone, in, deciding (elsewhere), new (someone has a new phone), changed (a new key) or out. Otherwise nobody has been chosen. */
   constructor(log, query, tell) {
     this.#log = log;
     this.#tell = () => { this.version++; tell(); };
     const how = query.get('private');
     this.within = how === 'out' ? 'OUT' : how ? 'IN' : 'ALONE';
+    this.everyone = how === 'everyone';
     this.#inside = new Set(this.within === 'IN' ? ['mum', 'dad'] : []);
     this.pumping = query.has('kept');
     this.mayChoose = how !== 'deciding' && how !== 'out' && this.#log.me.id !== 'gran';
@@ -24,13 +25,14 @@ export class PretendPrivate {
   }
   get people() {
     if (!this.#log.sharing.on) return [];
-    return [...this.#log.people.values()].map((it) => ({ name: it.name, ids: new Set([it.id]), isMe: it.id === this.#log.me.id, isIn: this.#inside.has(it.id), phones: it.id === 'gran' ? 0 : 1 })).sort((a, b) => b.isMe - a.isMe || (a.name < b.name ? -1 : 1));
+    return [...this.#log.people.values()].map((it) => ({ name: it.name, ids: new Set([it.id]), isMe: it.id === this.#log.me.id, isIn: this.everyone || this.#inside.has(it.id), phones: it.id === 'gran' ? 0 : 1 })).sort((a, b) => b.isMe - a.isMe || (a.name < b.name ? -1 : 1));
   }
   get state() {
-    const { within, waiting, pumping } = this;
-    return { within, isOpen: within !== 'OUT', names: this.people.filter((it) => it.isIn).map((it) => it.name), mayChoose: this.mayChoose && this.#log.sharing.on, waiting, pumping, code: this.#log.sharing.on ? CODES[0] : '', problem: null };
+    const { within, waiting, pumping, everyone } = this;
+    return { within, everyone, isOpen: within !== 'OUT', names: this.people.filter((it) => it.isIn).map((it) => it.name), mayChoose: this.mayChoose && this.#log.sharing.on, waiting, pumping, code: this.#log.sharing.on ? CODES[0] : '', problem: null };
   }
-  async choose(ids) { this.#inside = new Set([this.#log.me.id, ...ids]); this.within = 'IN'; this.#tell(); return null; }
+  async chooseEveryone() { this.everyone = true; this.within = 'IN'; this.#tell(); return null; }
+  async choose(ids) { this.everyone = false; this.#inside = new Set([this.#log.me.id, ...ids]); this.within = 'IN'; this.#tell(); return null; }
   async answer(phone) { this.waiting = this.waiting.filter((it) => it.id !== phone.id); this.#tell(); return null; }
   async keepPumping(only) { this.pumping = only; this.#tell(); return null; }
   async look() { return this.isSure; }

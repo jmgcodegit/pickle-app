@@ -7,10 +7,11 @@
 [data-room] #page { grid-area: 2 / 2; min-width: 0; padding-inline: var(--edge) max(var(--edge), env(safe-area-inset-right)); scrollbar-gutter: stable; }
 [data-room] #banner { position: absolute; }
 [data-room] nav { grid-area: 2 / 1; width: calc(88px + env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 10px; overflow: hidden auto; padding: 18px 6px max(16px, env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left)); }
-[data-room] nav .place { flex: none; width: 100%; min-height: 62px; justify-content: center; border-radius: 18px; font-size: min(.765rem, 17px); }
+[data-room] nav .place { flex: none; width: 100%; min-height: 62px; justify-content: center; border-radius: 18px; font-size: min(.765rem, 14.5px); }
+[data-room] nav { container-type: normal; } [data-room] nav .count { top: 5px; } [data-room] nav .place > .dot { top: 8px; }
 [data-room].typing nav { display: flex; }
 
-[data-room] #page.padded { padding-block: 28px 40px; }
+[data-room] #page.padded { padding-block: 28px 40px; } [data-room] #page.standing { padding-bottom: 0; } [data-room] #page.padded.standing > * { max-width: 40rem; } [data-room] .page-foot { padding-bottom: 20px; }
 [data-room] .day { margin-inline: calc(-1 * var(--edge)); padding-inline: var(--edge); }
 
 /* Beside each other, each scrolling by itself */
@@ -66,7 +67,7 @@
 .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 20px 32px; } .two h3 { color: var(--muted); font-size: .882rem; }
 .keys > div { display: flex; align-items: center; gap: 14px; min-height: 2.35rem; } .keys dt { width: 3.6rem; flex: none; }
 kbd { display: inline-block; min-width: 1.9rem; padding: 2px 7px; border-radius: 7px; background: var(--high); border: 1px solid var(--outline); border-bottom-width: 2px; text-align: center; font: 600 .882rem/1.4 Atkinson, system-ui, sans-serif; }
-nav .place.keys { margin-top: auto; } nav .keys kbd { min-width: 1.9rem; }
+nav .place.cog { margin-top: auto; } nav .keys kbd { min-width: 1.9rem; }
 
 /* Dragging on the timeline */
 [data-room] .grid .block { -webkit-user-select: none; user-select: none; }

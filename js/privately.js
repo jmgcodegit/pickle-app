@@ -2,9 +2,9 @@
 // database, kept in step by a second Session (share/engine.js) that is told nothing the first one knows. As privately/Privately.kt on Android.
 //
 // Who is in stands in the private room itself, in two kinds of document, where nobody else can read or change it: "_person", chosen by name, and "_phone", a
-// phone of theirs with its public key. The key to the room is handed to each such phone through the shared one (share/handed.js). [#settle] brings all that into
+// phone of theirs with its public key. "_everyone" says that all in the log are to be. The key to the room is handed to each such phone through the shared one (share/handed.js). [#settle] brings all that into
 // line whenever something changes. Everything it does may be cut off anywhere, and is then done again.
-import { PRIVATE_DOC, bodyOf, documentRow, isDocument, isHousekeeping, mayChoosePrivate, mayLetIn, typeOf, wayIn } from './private.js'
+import { PRIVATE_DOC, bodyOf, documentRow, isDocument, isHousekeeping, isNewcomer, mayChoosePrivate, mayLetIn, typeOf, wayIn } from './private.js'
 import { helpers, samePerson } from './rights.js'
 import { fromBase64 } from './share/bytes.js'
 import { Left, stayLive, whyNotJoin } from './share/engine.js'
@@ -28,6 +28,10 @@ const HEARD = 'heard privately'
 const HEARD_AGAIN = 30_000
 const PERSONS = '_person'
 const PHONES = '_phone'
+/** Everyone in the log is in, and whoever joins later as well. It names the room it was said in: taking someone out leads to another, also with a version that knows nothing of this, and there it doesn't count. */
+const EVERYONE = '_everyone'
+/** Phones that somebody has said no to. */
+const NO = '_no'
 /** Where a web app wants to be reminded of what is in here. docs/web/PRIVATE_WEB.md says what an Android phone makes of it. */
 const WISHES = '_push'
 
@@ -39,6 +43,7 @@ const byAt = (a, b) => a.start - b.start || (a.id < b.id ? -1 : 1)
 const lower = (name) => name.trim().toLowerCase()
 const personRow = (id) => [`${PERSONS}-${id}`, documentRow(`${PERSONS}-${id}`, PERSONS, { id }, Date.now())]
 const phoneRow = ({ id, person, key }) => [`${PHONES}-${id}`, documentRow(`${PHONES}-${id}`, PHONES, { phone: id, person, key }, Date.now())]
+const noRow = (phone) => [`${NO}-${phone}`, documentRow(`${NO}-${phone}`, NO, { phone }, Date.now())]
 /** @returns {PrivateDocument} */
 const shown = (entry) => entry && { id: entry.id.slice(PRIVATE_DOC.length), type: typeOf(entry), json: bodyOf(entry) ?? {}, at: entry.start, updatedAt: entry.updatedAt, addedBy: entry.addedBy }
 
@@ -132,7 +137,8 @@ export class Privately {
   }
 
   /**
-   * { within, isOpen: whether to show what is in here at all and let someone add to it, names: of those who are in, this phone's person first, mayChoose: whether this
+   * { within, isOpen: whether to show what is in here at all and let someone add to it, names: of those who are in, this phone's person first, everyone: all in the log are, and so is whoever joins
+   * later, mayChoose: whether this
    * phone may say who is in, waiting: NewPhone[] to be asked about on this phone, pumping: it is kept in here too, code: this phone's own, for comparing, blank while
    * the log isn't shared, problem: what is the matter, in plain words, or null }
    */
@@ -142,7 +148,7 @@ export class Privately {
     const shared = Boolean(this.#host.family())
     const last = this.#handed.grants.reduce((a, b) => (!a || b.updatedAt > a.updatedAt ? b : a), null)
     return {
-      within, isOpen: within !== 'OUT', names: within === 'IN' ? this.people.filter((it) => it.isIn).map((it) => it.name) : [], mayChoose: shared && now.mayChoose, waiting: this.#waiting(now),
+      within, isOpen: within !== 'OUT', names: within === 'IN' ? this.people.filter((it) => it.isIn).map((it) => it.name) : [], everyone: within === 'IN' && now.everyone, mayChoose: shared && now.mayChoose, waiting: this.#waiting(now),
       pumping: within === 'IN' ? now.pumping : within === 'OUT' && Boolean(last?.pumping), code: shared ? (this.#codes.get(this.#phone?.pair.public) ?? '') : '',
       problem: this.isIn ? this.#status.message : null,
     }
@@ -170,7 +176,10 @@ export class Privately {
     const limited = helpers(log.roles, admin)
     const chosen = (person) => [...inside].some((it) => samePerson(it, person, people))
     const how = { me, admin, limited, inside, people }
+    const said = isIn ? bodyOf(this.#rows(EVERYONE)[0]) : null
     return {
+      everyone: said?.on === true && said.space === this.#space, turnedDown: new Set(isIn ? this.#rows(NO).map((it) => bodyOf(it)?.phone).filter(Boolean) : []),
+      named: people.filter((it) => it.name.trim()).map((it) => it.id),
       isIn, people, inside, members, me, admin, limited, chosen, mayChoose: mayChoosePrivate(how), mayLetIn: (person) => chosen(person) && mayLetIn({ ...how, person }),
       pumping: bodyOf(this.#rows(ledger.PUMPING)[0])?.only === true, isMember: (device) => members.some((it) => it.phone === device.id && it.key === device.key),
     }
@@ -197,7 +206,7 @@ export class Privately {
     const lines = this.#host.kept().get(ledger.HANDED)?.value ?? []
     const print = JSON.stringify([
       this.#host.family()?.room, this.#host.kept().get('share')?.value.alsoMove, this.#room?.room, log.me.id, log.admin.person, log.roles, [...log.people.values()].map((it) => [it.id, it.name]),
-      lines.map(({ item }) => [idOf(item), versionOf(item)]), [PERSONS, PHONES, ledger.PUMPING].map((type) => this.#rows(type).map((it) => [it.id, it.updatedAt])),
+      lines.map(({ item }) => [idOf(item), versionOf(item)]), [PERSONS, PHONES, EVERYONE, ledger.PUMPING].map((type) => this.#rows(type).map((it) => [it.id, it.updatedAt])),
     ])
     if (print === this.#print) return
     this.#print = print
@@ -211,6 +220,16 @@ export class Privately {
    * left out who was in, it moves to a new place with a new key; what they have seen can't be taken back.
    */
   choose(people) {
+    const ids = [...people]
+    return this.#choose(false, (now) => now.people.map((it) => it.id).filter((one) => ids.some((it) => samePerson(it, one, now.people))))
+  }
+
+  /** From now on everyone in the log is in, and whoever joins later is let in with their first phone, until [choose] says otherwise. */
+  chooseEveryone() {
+    return this.#choose(true, (now) => now.named)
+  }
+
+  #choose(everyone, who) {
     return this.#work(async () => {
       const family = this.#host.family()
       if (!family) return NOT_SHARED
@@ -219,8 +238,7 @@ export class Privately {
       await this.#sync(false)
       const now = this.#now()
       if (!now.mayChoose) return NOT_ALLOWED
-      const ids = [...people]
-      const wanted = new Set([...now.people.map((it) => it.id), now.me].filter((one) => samePerson(one, now.me, now.people) || ids.some((it) => samePerson(it, one, now.people))))
+      const wanted = new Set([now.me, ...now.people.map((it) => it.id).filter((one) => samePerson(one, now.me, now.people)), ...who(now)])
       const fresh = [...wanted].filter((it) => !now.chosen(it))
       const devices = new Map([...this.#handed.devices.map((it) => it.device).filter((it) => fresh.includes(it.person)), this.#thisDevice(now)].map((it) => [it.id, it]))
       const rows = [...fresh.map(personRow), ...[...devices.values()].map(phoneRow)]
@@ -231,13 +249,20 @@ export class Privately {
           await ledger.putDocuments(t, rows)
         })
       } else {
-        const out = [...now.inside].filter((it) => !wanted.has(it))
+        // Another phone may be letting in someone who has just joined, so those who aren't in yet are left out as well.
+        const out = everyone ? [] : [...new Set([...now.inside, ...(now.everyone ? now.named : [])])].filter((it) => !wanted.has(it))
         if (out.length) await this.#moveWithout(now, out)
         await this.#host.write((t) => ledger.putDocuments(t, rows))
       }
+      if (everyone || now.everyone) await this.#sayEveryone(everyone)
       await this.#handOut()
       return null
     })
+  }
+
+  #sayEveryone(on) {
+    const body = on ? { on, space: this.#space } : { on }
+    return this.#host.write((t) => ledger.putDocuments(t, [[EVERYONE, documentRow(EVERYONE, EVERYONE, body, Date.now())]]))
   }
 
   /** The answer about one of [state].waiting. No isn't asked again, until its key changes once more. @param {NewPhone} phone @param {boolean} yes */
@@ -249,6 +274,8 @@ export class Privately {
       if (!device || (await codeOf(device.key)) !== phone.code || !now.mayLetIn(device.person)) return TOO_LATE
       if (!yes) {
         await this.#note((it) => ({ no: { ...it.no, [device.id]: device.key } }))
+        // So that no other phone lets it in as somebody new.
+        await this.#host.write((t) => ledger.putDocuments(t, [noRow(device.id)]))
         return null
       }
       await this.#host.write((t) => ledger.putDocuments(t, [personRow(device.person), phoneRow(device)]))
@@ -302,7 +329,7 @@ export class Privately {
   }
 
   // This phone, as the others know it: { id, pair, no, given, began, latest, letInBy, leaving }. Its name and keys are made once and stay, also when sharing stops.
-  // no: keys that were turned down, by phone. given: the space each phone was last handed. began: when each space began, and latest the last of those. letInBy: the phone and
+  // no: keys that were turned down, by phone. given: the space each phone was last handed, and told: the one it was last told that it is over. began: when each space began, and latest the last of those. letInBy: the phone and
   // the key that led this one into each space.
 
   /** Has this phone's keys made, and says in the shared log what they are. */
@@ -390,14 +417,36 @@ export class Privately {
     if (!this.#host.family()) return true
     let done = false
     try {
-      done = (await this.#follow()) && (await this.#finishMoving())
-      if (done) await this.#tend()
+      if ((await this.#follow()) && (await this.#finishMoving())) {
+        done = await this.#welcome()
+        await this.#tend()
+      }
     } catch {
       // No connection, or this phone has gone elsewhere meanwhile. It is tried again.
       done = false
     }
     if (this.#isOutOfPlace()) await this.#host.write((t) => ledger.sortPumping(t))
     return done
+  }
+
+  /** Lets in whoever has joined the log since, while everyone in it is in. False if it couldn't be made sure that this still holds. */
+  async #welcome() {
+    if (!this.#newcomers().length) return true
+    // Someone may have been switched off this minute, by another phone. The first look says where the others are, the second who is in there.
+    if (!(await this.#sync(false)) || !(await this.#follow()) || !(await this.#sync(true))) return false
+    const rows = this.#newcomers()
+    if (rows.length) await this.#host.write((t) => ledger.putDocuments(t, rows))
+    return true
+  }
+
+  #newcomers() {
+    const now = this.#now()
+    if (!now.everyone || !now.mayChoose) return []
+    const { devices } = this.#handed
+    const inside = new Set(now.members.map((it) => it.phone))
+    const phones = new Map([...devices.map(({ device }) => [device.id, device.person]), ...now.members.map((it) => [it.phone, it.person])])
+    const fresh = devices.filter(({ device, first }) => isNewcomer({ phone: device.id, person: device.person, phones, inside, turnedDown: now.turnedDown, changed: device.key !== first, people: now.people }))
+    return [...now.named.filter((it) => !now.chosen(it)).map(personRow), ...fresh.map(({ device }) => phoneRow(device))]
   }
 
   /** Before anything is written only to find that there was nothing to do. */
@@ -457,7 +506,11 @@ export class Privately {
       if (leaving) await this.#note(() => ({ leaving: undefined }))
     } else {
       if (leaving && leaving.from === this.#space) await this.#moveOn(leaving.people)
-      if (alsoMove && this.#now().mayChoose) await this.#moveOn([])
+      const now = this.#now()
+      if (alsoMove && now.mayChoose) {
+        await this.#moveOn([])
+        if (now.everyone) await this.#sayEveryone(true)
+      }
     }
     if (alsoMove) {
       await this.#host.write(async (t) => {
@@ -482,7 +535,31 @@ export class Privately {
       for (const member of leaving.phones) if (!now.members.some((it) => it.phone === member.phone)) await this.#give(member, leaving.from)
       await this.#note(() => ({ leaving: undefined }))
     }
+    await this.#tellLeftBehind()
     if (now.mayChoose) for (const member of now.members) if (member.phone !== this.#phone.id && this.#needs(member, now)) await this.#give(member)
+  }
+
+  /**
+   * Who was let into a room that is over, just as the others went on without them: they are where nobody is any more, and would never know. Whoever let them in says so once.
+   * If that phone isn't in here itself, or hasn't come along yet, one that may choose does. Those who are still there never say anything against it, so this ends.
+   */
+  async #tellLeftBehind() {
+    const left = () => {
+      const now = this.#now()
+      const { id, given, told } = this.#phone
+      return this.#handed.grants.filter((it) => this.#isOver(it.space) && !now.members.some((one) => one.phone === it.phone) &&
+        (it.by === id ? given?.[it.phone] === it.space : now.mayChoose && (told?.[it.phone] !== it.space || !now.members.some((one) => one.phone === it.by && one.key === it.byKey))))
+    }
+    if (!left().length || !(await this.#sync(true))) return
+    for (const it of left()) {
+      await this.#give({ phone: it.phone, person: it.person, key: it.to }, it.space)
+      await this.#note(({ told }) => ({ told: { ...told, [it.phone]: it.space } }))
+    }
+  }
+
+  /** Whether this phone was in the room called that, and has gone on from there. */
+  #isOver(space) {
+    return space !== this.#space && this.#phone.began?.[space] !== undefined
   }
 
   #needs(member, now) {
@@ -492,6 +569,8 @@ export class Privately {
     const last = grants.find((it) => it.phone === member.phone)
     if (!last) return true
     if (last.space === this.#space && last.to === member.key && last.pumping === now.pumping) return false
+    // Somebody who was left behind has handed them the way to where this one comes from.
+    if (this.#isOver(last.space)) return true
     // Someone outside may have begun a private space of their own. Once is enough then, or both would go on for ever.
     return last.by === this.#phone.id || now.members.some((it) => it.phone === last.by && it.key === last.byKey) || this.#phone.given?.[member.phone] !== this.#space
   }
@@ -515,7 +594,7 @@ export class Privately {
       const said = await this.#host.write(async (t) => {
         await this.#stillIn(t, shared, mine)
         if (!(await ledger.sayHanded(t, { grant }))) return false
-        if (!outOf) await note(t, (it) => ({ given: { ...it.given, [member.phone]: space } }))
+        await note(t, (it) => ({ given: { ...it.given, [member.phone]: outOf ? undefined : space } }))
         return true
       })
       if (said) return

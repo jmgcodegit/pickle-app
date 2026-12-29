@@ -71,7 +71,7 @@ a { color: var(--accent); }
 .large-title { font-size: 1.53rem; line-height: 1.23; } .title { font-size: 1.176rem; line-height: 1.3; font-weight: 600; } .strong { font-weight: 600; }
 .small { font-size: .882rem; line-height: 1.47; } .tiny { font-size: .765rem; line-height: 1.38; }
 
-/* The frame: whatever is on now, the message about what was just done, and the four places. */
+/* The frame: whatever is on now, the message about what was just done, and the places. */
 #app { height: 100%; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
 #app::before { content: ''; position: fixed; z-index: 30; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: var(--bar); }
 #page { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; display: flex; flex-direction: column;
@@ -79,13 +79,18 @@ a { color: var(--accent); }
 #page > * { flex: none; width: 100%; max-width: 40rem; margin-inline: auto; }
 #page.padded { padding-top: 20px; padding-bottom: 40px; gap: 16px; }
 
-nav { flex: none; position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--surface);
+nav { flex: none; position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); container-type: inline-size; background: var(--surface);
   padding: 8px env(safe-area-inset-right) max(6px, env(safe-area-inset-bottom) - 8px) env(safe-area-inset-left); }
-nav .place { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 56px; color: var(--muted); font-size: min(.706rem, 14.5px); font-weight: 500; line-height: 1.33; }
+/* Five words fit at 320 points, and grow with the letters only as far as there is room for the longest. */
+nav .place { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 56px; color: var(--muted); font-size: min(.706rem, 14.5px, 3.75cqi); font-weight: 500; line-height: 1.33; }
 nav .place span { max-width: 100%; }
 nav .place .icon { box-sizing: content-box; padding: 4px min(1rem, 17px); width: min(1.41rem, 30px); height: min(1.41rem, 30px); border-radius: 99px; }
 nav .place[aria-current] { color: var(--text); font-weight: 600; }
 nav .place[aria-current] .icon { background: var(--high); }
+/* What waits there. Not in red: it is nobody's mistake. */
+nav .count { position: absolute; top: 0; left: calc(50% + 5px); min-width: 1.45em; height: 1.45em; padding: 0 .35em; border-radius: 99px; background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 2px var(--surface); font-size: min(.68rem, 14px); font-weight: 700; line-height: 1.45em; text-align: center; }
+.dot { border-radius: 50%; background: var(--accent); } :is(nav, .cog) > .dot, nav .place > .dot { position: absolute; width: 9px; height: 9px; } nav .place > .dot { top: 3px; left: calc(50% + 9px); box-shadow: 0 0 0 2px var(--surface); }
+nav .cog > .icon { color: inherit; }
 
 .pill { min-height: 56px; padding: 10px 20px; border-radius: 24px; background: var(--high); font-weight: 600; font-size: .94rem; line-height: 1.25;
   display: flex; align-items: center; justify-content: center; gap: 10px; text-align: center; text-decoration: none; color: var(--text); width: 100%; }
@@ -104,11 +109,13 @@ nav .place[aria-current] .icon { background: var(--high); }
 
 /* Now */
 .now { flex: 1 0 auto !important; display: flex; flex-direction: column; padding: 12px 0 24px; }
-.now header { display: flex; align-items: baseline; gap: 10px; }
+.now header { display: flex; align-items: baseline; gap: 10px; container-type: inline-size; } @container (max-width: 15.5em) { .now header .date { display: none; } .now header .say:not(.cog) { margin-left: auto; } }
 .now header h1 { font-size: 1.176rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .now header .date { margin-left: auto; white-space: nowrap; }
 /* Small and quiet, though as easy to hit as any other. */
-.now header .say { flex: none; align-self: center; display: grid; place-items: center; width: 48px; height: 48px; margin: -14px -13px; }
+.now header .say { position: relative; flex: none; align-self: center; display: grid; place-items: center; width: 48px; height: 48px; margin: -14px -13px; }
+/* Side by side, neither reaches into the other. */
+.now header .say:has(+ .cog) { margin-right: -10px; } .now header .cog > .dot { top: 11px; right: 11px; }
 .now header .say .icon { width: 20px; height: 20px; }
 .middle { margin: auto 0; padding: 12px 0; display: flex; flex-direction: column; gap: 10px; }
 .since .big { font-size: clamp(3rem, 20.5vw, 4.9rem); line-height: 1.1; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
@@ -141,6 +148,15 @@ nav .place[aria-current] .icon { background: var(--high); }
 .tiles .nappies.large .tile { min-height: 92px; font-size: 1rem; }
 .tiles .note { flex: 0 0 calc(25% - 4px); } .tiles .nappies { flex: 1; }
 @media (max-height: 760px) { .tile { min-height: 64px; } .tile.side { min-height: 84px !important; } .since .big { font-size: 3.4rem; } .timer .elephant.medium { width: 72px; height: 72px; } }
+
+/* Tasks and medicines: a page as long as the screen, with what is added at its foot. */
+#page.standing { padding-bottom: 0; }
+.standing-page { min-height: 100%; display: flex; flex-direction: column; gap: 12px; } .standing-page > .large-title { overflow-wrap: anywhere; }
+.standing-page > .body { flex: 1; display: flex; flex-direction: column; padding-bottom: 12px; }
+.page-foot { position: sticky; z-index: 6; bottom: 0; margin-inline: -16px; padding: 10px 16px 12px; background: linear-gradient(transparent, var(--background) 10px); display: flex; flex-direction: column; gap: 10px; }
+/* The last row can be scrolled out from under a message. */
+#app:has(> #banner > .banner) .standing-page > .body { padding-bottom: 112px; }
+.page-top { display: flex; align-items: center; gap: 2px; } .page-top .round { margin: -8px 0 -8px -14px; }
 
 /* The strip that shows a day */
 .ribbon { display: block; width: 100%; position: relative; text-align: left; } .ribbon svg { display: block; width: 100%; height: 48px; overflow: visible; }

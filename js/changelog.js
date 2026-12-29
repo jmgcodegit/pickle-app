@@ -1,5 +1,10 @@
 /** What each version brought, the newest first. Made by tools/changelog.py from tools/changelog.json. Change it there. */
 export const changelog = [
+  { version: "1.2.15", date: "29 December 2026", lines: [
+    "Tasks and medicines are in the bar at the bottom, and everyone in the log can see them",
+    "A small celebration when something is ticked off",
+    "The settings are behind the cog at the top",
+  ] },
   { version: "1.2.14", date: "29 December 2026", lines: [
     "Medicines: what is due, what is coming, and reminders",
     "Tasks: a to-do list with steps, for one person or for anyone, once or again and again",

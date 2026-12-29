@@ -10,6 +10,8 @@ import { clock, dayAside } from '../domain.js';
 
 export const PRIVATE_PART = 'The private space';
 const EVERYONE = 'Everyone who shares the log can see each pump, how much it was, and this plan.';
+export const EVERYONE_CAN = 'Everyone in the log can see this';
+const LET_EVERYONE = 'Let everyone in the log see this';
 
 /** "you and Mum": whoever holds this phone comes first. */
 export const seenBy = ({ names }) => listed(['you', ...names.slice(1)], 6);
@@ -19,8 +21,8 @@ export const privateQuestion = () => { const [first] = app.log.privately?.state.
 
 /** Who can see pumping, and where that can be changed. */
 export function whoSeesPumps() {
-  const { pumping, within, mayChoose, ...state } = app.log.privately.state;
-  if (pumping && within === 'IN') return `Only ${seenBy(state)} can see each pump and this plan. Settings, Sharing, has more.`;
+  const { pumping, within, mayChoose, everyone, ...state } = app.log.privately.state;
+  if (pumping && within === 'IN' && !everyone) return `Only ${seenBy(state)} can see each pump and this plan. Settings, Sharing, has more.`;
   return mayChoose ? `${EVERYONE} To keep it to a few of you, look under Settings, Sharing.` : EVERYONE;
 }
 /** For the sheet, where someone who isn't in is about to log one. */
@@ -28,10 +30,10 @@ export const whereItGoes = () => { const { pumping, within } = app.log.privately
 /** For the page about moving the log. */
 export const movesAlong = () => { const { within, mayChoose } = app.log.privately.state; return within === 'IN' && (mayChoose ? 'The private space moves along by itself. Those who are in it are in again once they have scanned the invite.' : 'The private space stays as it is. Only whoever decides about it can take someone out.'); };
 
-function lineAbout({ within, pumping, mayChoose, ...state }) {
-  if (within === 'IN') return `Only ${seenBy(state)}.${pumping ? ' Pumping is kept there too.' : ''}`;
+function lineAbout({ within, pumping, mayChoose, everyone, ...state }) {
+  if (within === 'IN') return `${everyone ? EVERYONE_CAN : `Only ${seenBy(state)}`}.${pumping ? ' Pumping is kept there too.' : ''}`;
   if (within === 'OUT') return onThis('This phone isn’t in it.');
-  return mayChoose ? 'Keep some things to a few of you, such as Mum’s medicines.' : null;
+  return mayChoose ? 'For Mum’s medicines: everyone in the log, or those you choose.' : null;
 }
 
 let working = false;
@@ -70,50 +72,63 @@ export function openPrivate() {
   problem = null;
   /** Names, as someone may have a new phone, and so a new id, while this is open. Null until something is changed. */
   let picked = null;
-  const choose = () => {
+  /** Everyone, also whoever joins later. Null until it is changed here. */
+  let all = null;
+  const choose = (everyone) => {
     const names = picked ?? [];
     const ids = space.people.filter((it) => names.includes(it.name)).flatMap((it) => [...it.ids]);
-    picked = null;
-    attempt(() => space.choose(ids));
+    [picked, all] = [null, null];
+    attempt(() => (everyone ? space.chooseEveryone() : space.choose(ids)));
   };
   const others = () => space.people.filter((it) => !it.isMe);
 
-  const who = (chosen) => others().map((one) => switchRow(one.name, one.phones === 0 ? 'Needs version 1.2.14 or newer on their phone first. You are asked once it has.' : one.phones > 1 && `On ${one.phones} phones`, chosen.includes(one.name),
-    (yes) => { problem = null; picked = yes ? [...chosen, one.name] : chosen.filter((it) => it !== one.name); sheet.draw(); }, working));
+  const who = (chosen, everyone) => others().map((one) => switchRow(one.name, one.phones === 0 ? `Needs version 1.2.14 or newer on their phone first. ${everyone ? 'They are let in once it has.' : 'You are asked once it has.'}` : one.phones > 1 && `On ${one.phones} phones`, chosen.includes(one.name),
+    (yes) => { problem = null; all = false; picked = yes ? [...chosen, one.name] : chosen.filter((it) => it !== one.name); sheet.draw(); }, working));
+
+  /** Before it is there that is only what is switched on. After that it is done at once, as nobody loses anything by it. */
+  function letEveryone(isIn) {
+    problem = null;
+    if (!isIn) { [picked, all] = [null, true]; sheet.draw(); } else choose(true);
+  }
 
   function pumps(state) {
     // Chosen, but without a phone that is in, as far as this one can tell: what goes from the log would go from theirs too.
     const missing = others().filter((one) => one.isIn && (one.phones === 0 || state.waiting.filter((it) => it.name === one.name && !it.changed).length === one.phones)).map((it) => it.name);
     const turn = (yes) => attempt(() => space.keepPumping(yes));
-    return switchRow(`Pumping only for ${seenBy(state)}`, state.pumping ? 'Every pump and the plan are gone from everyone else’s log. Switched off, they go back there.' : 'Every pump and the plan then go from everyone else’s log, also with an older version of the app.', state.pumping,
+    return switchRow(state.everyone ? 'Pumping only for those in here' : `Pumping only for ${seenBy(state)}`, state.pumping ? 'Every pump and the plan are gone from everyone else’s log. Switched off, they go back there.' : 'Every pump and the plan then go from everyone else’s log, also with an older version of the app.', state.pumping,
       (yes) => (yes && missing.length ? ask(`${listed(missing, 6)} can’t see it yet`, `No phone of ${listed(missing, 6)} is in the private space. Every pump and the plan would go from there too, until one is. It takes version 1.2.14 or newer.`, 'Do it anyway', () => turn(true)) : turn(yes)), working);
   }
 
-  const takeOut = (out) => ask(`Take ${listed(out, 6)} out?`, `The private space moves to a new place with a new key, and everyone who stays goes along by themselves. ${listed(out, 6)} ${out.length === 1 ? 'hears' : 'hear'} nothing more of it. What they have seen so far can’t be taken back, and stays on their phone.`, 'Take out', choose);
+  const takeOut = (out) => ask(`Take ${listed(out, 6)} out?`, `The private space moves to a new place with a new key, and everyone who stays goes along by themselves. ${listed(out, 6)} ${out.length === 1 ? 'hears' : 'hear'} nothing more of it. What they have seen so far can’t be taken back, and stays on their phone.`, 'Take out', () => choose(false));
 
   const sheet = openSheet(PRIVATE_PART, () => {
     const { state } = space;
     const isIn = state.within === 'IN';
     const inside = others().filter((it) => it.isIn).map((it) => it.name);
-    const chosen = picked ?? inside;
-    const out = isIn ? inside.filter((it) => !chosen.includes(it)) : [];
-    const isNew = !isIn || out.length > 0 || chosen.some((it) => !inside.includes(it));
+    const names = others().map((it) => it.name);
+    // One of their own, beside a private space that others have, starts with nobody: whoever waits for that one would be drawn into this.
+    const everyone = all ?? (isIn ? state.everyone : state.within === 'ALONE');
+    const chosen = everyone ? names : picked ?? (state.everyone ? names : inside);
+    const out = isIn ? (state.everyone ? names : inside).filter((it) => !chosen.includes(it)) : [];
+    const isNew = !isIn || everyone !== state.everyone || out.length > 0 || chosen.some((it) => !inside.includes(it));
     return [
       h('div', { class: 'body private' }, h('h1', { class: 'large-title' }, PRIVATE_PART),
         say('Mum’s medicines are kept apart from the log, and pumping too if you like. Only the phones of those who are in get them. Nobody else’s can open them, whatever version of the app they have.'),
         asked(state),
-        isIn && !state.mayChoose && say(`Only ${seenBy(state)} see it. Who is in is decided on another phone.`),
+        isIn && !state.mayChoose && say(`${state.everyone ? `${EVERYONE_CAN}.` : `Only ${seenBy(state)} see it.`} Who is in is decided on another phone.`),
         state.within === 'OUT' && [say('This phone isn’t in it. If it should be, someone who decides about it can let it in: on their phone, under ', b('Settings'), ', ', b('Sharing'), '.'),
           state.mayChoose && quiet('Or start one of your own. It has nothing to do with theirs.')],
         state.within === 'ALONE' && (state.mayChoose ? quiet('What is already on this phone comes along.') : !app.log.sharing.on ? quiet('The log isn’t shared yet. That comes first, under Settings, Sharing.') : quiet('Only the admin can start it.')),
-        state.mayChoose && h('section', { class: 'stack', key: 'who' }, heading('Who sees it'), who(chosen), !others().length && quiet('Nobody else has joined the log yet.')),
+        state.mayChoose && h('section', { class: 'stack', key: 'who' }, heading('Who sees it'), others().length > 0 && say(everyone ? `${EVERYONE_CAN}. Whoever joins later is let in too.` : `Everyone you choose can see this: ${listed(['you', ...chosen], 6)}.`), who(chosen, everyone),
+          !everyone && state.within !== 'OUT' && others().length > 0 && pill(LET_EVERYONE, () => (isIn && state.pumping ? ask('Pumping too?', 'Pumping is kept in here, so everyone in the log would see every pump and the plan as well.', 'Let everyone in', () => letEveryone(true)) : letEveryone(isIn)), { disabled: working }),
+          !others().length && quiet('Nobody else has joined the log yet.')),
         isIn && state.mayChoose ? h('section', { class: 'stack', key: 'pumps' }, heading('What others see'), pumps(state))
           : state.pumping && quiet(isIn ? 'Pumping is kept here too.' : 'Pumping is kept there too. If you log a pump, it goes to those who are in.'),
         troubles(state),
         quiet('Whoever unlocks one of those phones sees it too, and what was shared before stays on the phones that have it.'),
         state.code && h('p', { class: 'muted small' }, onThis('This phone’s code: '), h('b', { class: 'keep' }, state.code), onThis('. Someone may ask you for it when this phone is new.'))),
       h('div', { class: 'foot' }, h('div', { class: 'row' }, pill('Back', () => sheet.close(), { disabled: working }),
-        state.mayChoose && pill(isIn ? 'Save' : 'Start', () => { if (out.length) takeOut(out); else { picked = chosen; choose(); } }, { main: true, wide: true, disabled: working || !isNew }))),
+        state.mayChoose && pill(isIn ? 'Save' : 'Start', () => { if (out.length) takeOut(out); else { picked = chosen; choose(everyone); } }, { main: true, wide: true, disabled: working || !isNew }))),
     ];
   }, { whole: true, onAway: () => !working, onClosed: () => { problem = null; } });
 }

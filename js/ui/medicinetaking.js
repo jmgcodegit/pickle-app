@@ -4,6 +4,8 @@ import { h } from './dom.js';
 import { pill } from './bits.js';
 import { app, openSheet, refresh, tell } from './shell.js';
 import { nice } from './medicineparts.js';
+import { ALL_TAKEN, celebrate, here } from './celebrate.js';
+import { Lingering } from './linger.js';
 import { NotSaved } from '../log.js';
 import { MedicineBook } from '../medicinebook.js';
 import { atWhen } from '../medicinewords.js';
@@ -33,24 +35,38 @@ export const lookingLine = (id) => looking === id && h('p', { class: 'muted smal
 
 /** [medicine] is taken, for [slot] of its set times, if any. Resolves once it is logged, or asked about. */
 export async function take(medicine, slot, at = null) {
-  if (looking !== null) return;
+  if (looking !== null || lingering.hasJustMoved) return;
+  const spot = here();
   looking = medicine.id;
   refresh();
   const when = at ?? Date.now();
   let before;
   try { before = await book().before(medicine.id, slot, when); } finally { looking = null; refresh(); }
   if (!before) return tell(`${medicine.name} isn’t on the list any more`);
-  if (!before.words.length) return log(medicine, slot, when);
+  if (!before.words.length) return log(medicine, slot, when, spot);
   question(medicine, slot, when, before);
 }
-const log = (medicine, slot, at) => change(book().log(medicine.id, slot, true, at), `${medicine.name}: taken ${atWhen(at, Date.now())}`);
+/** Those that were due and have just been taken here, as they were. */
+export const lingering = new Lingering();
+
+async function log(medicine, slot, at, spot) {
+  const { id, name } = medicine;
+  const due = book().all().filter((it) => it.due);
+  const was = due.find((it) => it.medicine.id === id);
+  if (was) lingering.keep(id, was);
+  const work = book().log(id, slot, true, at);
+  if (!(await change(work, `${name}: taken ${atWhen(at, Date.now())}`))) return void lingering.drop(id);
+  lingering.begin();
+  // Where it shows: in its card, or in its box among the days.
+  celebrate(spot, { ticks: [`due ${id}`, `${(await work)[0].id}`], all: due.length > 0 && !book().all().some((it) => it.due) ? ALL_TAKEN : null });
+}
 
 function question(medicine, slot, at, { words, already }) {
   openSheet(medicine.name, (sheet) => [
     h('div', { class: 'body' }, h('h2', { class: 'title' }, medicine.name), h('div', { class: 'stack', role: 'alert' }, words.map((it) => h('p', { key: it }, nice(it)))), h('p', { class: 'muted small' }, 'If you aren’t sure, ask a pharmacist or ring 111.')),
-    h('div', { class: 'foot' }, pill('Don’t log it', () => sheet.close()), pill(already ? 'Log it once more' : 'Log it as taken', () => { sheet.close(); log(medicine, slot, at); })),
+    h('div', { class: 'foot' }, pill('Don’t log it', () => sheet.close()), pill(already ? 'Log it once more' : 'Log it as taken', () => { const spot = here(); sheet.close(); log(medicine, slot, at, spot); })),
   ]);
 }
 
-export const skip = (medicine, slot) => change(book().log(medicine.id, slot, false), `${medicine.name}: skipped`);
+export const skip = (medicine, slot) => lingering.hasJustMoved || change(book().log(medicine.id, slot, false), `${medicine.name}: skipped`);
 export const takeAway = (dose) => change(book().takeAway(dose), 'Taken away from the list', book().mayTakeBack(dose) ? null : 'Only whoever logged it, or a parent, can take it away');

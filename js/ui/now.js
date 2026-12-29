@@ -2,7 +2,8 @@
 import { h } from './dom.js';
 import { elephant, icon } from './pictures.js';
 import { bigDuration, choices, pill } from './bits.js';
-import { app, alter, go, isShown, pane, perform, refresh } from './shell.js';
+import { app, alter, go, isShown, pane, perform, refresh, settingsButton } from './shell.js';
+import { room } from './size.js';
 import { markBadge, marks } from './marks.js';
 import { ribbon } from './ribbon.js';
 import { openBottle, openNote } from './quick.js';
@@ -13,7 +14,6 @@ import { pumpTimer, seen, tracksPumping, tracksSleep } from './prefs.js';
 import { nextPumpLine, openPump, pumpCard } from './pump.js';
 import { medicinesLine } from './medicines.js';
 import { sharingSign } from './sharing.js';
-import { tasksLine } from './tasks.js';
 import {
   ASK_FEED_AFTER, ASK_SLEEP_AFTER, DAY, HOUR, MINUTE, SIDES, age, babyName, clock, dateOf, dayName, describeFeed, duration, elapsed, feedingTime, guideFor, guideQuestion,
   isPaused, label, lastSide, lastWhole, nextFeed, sinceLastFeed, stopwatch, suggestedSide, withEnd,
@@ -35,14 +35,13 @@ function view() {
   // Something just logged as "45 minutes ago" shouldn't read 44 until the next minute.
   const recent = seen(log.entries).filter((it) => it.start < present + HOUR && (it.end ?? present) > present - DAY && (it.start > present - DAY || it.kind === 'SLEEP' || it.kind === 'BREAST'));
   const who = marks(log);
-  // On phones that are in the private space: what is due, or comes next. Then the next pump. The tasks are the quietest, under the ribbon.
+  // On phones that are in the private space: a medicine that is due. Then the next pump.
   const medicine = medicinesLine(present);
   const lines = [medicine, tracksPumping() && !pumping && nextPumpLine(present)].filter(Boolean);
   const next = lines.length > 0 && h('div', { class: 'next-lines', key: 'next-lines' }, lines);
-  const tasks = tasksLine(present);
-  const nextIsBelow = (next || tasks) && buttonsStay([next, tasks].filter(Boolean), feed, sleep);
+  const nextIsBelow = next && buttonsStay(next, feed, sleep);
   // Below the buttons nobody would see that something is due: then it takes the place of a quieter line.
-  const dueAbove = nextIsBelow && medicine?.classList.contains('due-now') && medicinesLine(present);
+  const dueAbove = nextIsBelow && medicine && medicinesLine(present);
   if (dueAbove) medicine.remove();
   const said = slot(log, present);
   const instead = (place, usual) => (said?.place === place ? said.card : usual);
@@ -54,16 +53,15 @@ function view() {
       pumpCard(present),
       !feed && (!last ? !sleep && !pumping && welcome(log) : sleep || pumping ? lastFeedLine(last, present, who, log) : sinceLast(last, present, who, log)),
       !nextIsBelow && next,
-      instead('ribbon', recent.length > 0 && !isShown('timeline') && ribbon(seen(log.entries).filter((it) => it.start > present - DAY - SITTINGS_LOOK_BACK), present - DAY, present, present, () => go('timeline'))),
-      !nextIsBelow && tasks),
-    tiles(log, present, feed, sleep), nextIsBelow && h('div', { class: 'below', key: 'below' }, next && next.hasChildNodes() && next, tasks));
+      instead('ribbon', recent.length > 0 && !isShown('timeline') && ribbon(seen(log.entries).filter((it) => it.start > present - DAY - SITTINGS_LOOK_BACK), present - DAY, present, present, () => go('timeline')))),
+    tiles(log, present, feed, sleep), nextIsBelow && h('div', { class: 'below', key: 'below' }, next.hasChildNodes() && next));
 }
 
-/** Whether when to pump next, and the tasks, have to go under the buttons, because above them they would push them down: with large letters, or on a small phone. Settled before anyone sees it. */
+/** Whether when to pump next, and a medicine that is due, have to go under the buttons, because above them they would push them down: with large letters, or on a small phone. Settled before anyone sees it. */
 let moved = { about: '', isBelow: false };
-function buttonsStay(lines, feed, sleep) {
+function buttonsStay(next, feed, sleep) {
   const page = pane('now');
-  const about = [...lines.map((it) => it.textContent), feed?.id, sleep?.id, page.clientWidth, page.clientHeight, document.documentElement.style.fontSize].join(' ');
+  const about = [next.textContent, feed?.id, sleep?.id, page.clientWidth, page.clientHeight, document.documentElement.style.fontSize].join(' ');
   if (moved.about !== about) moved = { about, isBelow: false };
   if (!moved.isBelow) queueMicrotask(() => {
     if (moved.about !== about || moved.isBelow || !document.querySelector('.now .next-pump')) return;
@@ -79,7 +77,7 @@ function buttonsStay(lines, feed, sleep) {
 
 const header = (log, present) => h('header', null,
   h('h1', null, babyName(log.baby)), h('span', { class: 'muted keep' }, age(log.baby, dateOf(present))), h('span', { class: 'date muted small' }, dayName(dateOf(present))),
-  h('button', { class: 'say', 'aria-label': 'Say or type what happened', onclick: () => app.say() }, icon('mic', 'muted')));
+  h('button', { class: 'say', 'aria-label': 'Say or type what happened', onclick: () => app.say() }, icon('mic', 'muted')), !room() && settingsButton('say cog'));
 
 /** The way into the guide: a quiet line, kept well away from the buttons that log things. */
 function expect(log, present) {
