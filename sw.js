@@ -104,7 +104,7 @@ const FILES = {
   "js/ui/chapter.js": "SlDFiVLcJZgx5kfq",
   "js/ui/chapterart.js": "5Eb/8YZ9m9MTB0ra",
   "js/ui/chaptermotion.js": "LKHgMP45jHCgXPDH",
-  "js/ui/chapterpages.js": "UmLFnBlTdpQbU+0H",
+  "js/ui/chapterpages.js": "dPjOLzQ5SWFeO5Xt",
   "js/ui/charts.js": "m43ky1gpICtcLKQq",
   "js/ui/clock.js": "df09uF2R+Q/w4sd6",
   "js/ui/comfort.js": "5lslqU+sZ5QDSAI9",

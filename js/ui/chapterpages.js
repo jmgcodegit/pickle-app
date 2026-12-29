@@ -214,12 +214,13 @@ export function openChapter(now) {
   const { dialog } = sheet;
   dialog.classList.add('chapter');
   const on = (type, does, target = dialog) => target.addEventListener(type, does, { signal: away.signal });
-  on('pointerdown', () => { downAt = performance.now(); wasDown = true; hold(); }, document);
+  on('pointerdown', () => { downAt = performance.now(); wasDown = {}; hold(); }, document);
   on('pointerup', goOn);
   on('pointercancel', goOn);
   on('visibilitychange', () => (document.hidden ? hold() : goOn()), document);
   // A press that no finger or mouse made comes from a screen reader.
-  document.addEventListener('click', () => { if (!wasDown) stop(); setTimeout(() => { wasDown = false; }); }, { capture: true, signal: away.signal });
+  // The next press may come before this one is forgotten, and must not be forgotten with it.
+  document.addEventListener('click', () => { if (!wasDown) stop(); const press = wasDown; setTimeout(() => { if (wasDown === press) wasDown = false; }); }, { capture: true, signal: away.signal });
   on('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     stop();
