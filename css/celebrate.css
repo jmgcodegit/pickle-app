@@ -1,4 +1,24 @@
-/* Something was ticked off (js/ui/celebrate.js). A layer above everything that takes no taps. Each piece has its own distance, size, turn and time, set there. */
+/* Something was ticked off (js/ui/celebrate.js). In a circle: all of it is within the ring of that circle, which is 11 of the 12 to the edge of its picture, and cut off there. It ends as the picture it began as. */
+.icon.fills { clip-path: circle(46%); overflow: hidden; }
+.fills > * { transform-origin: 12px 12px; }
+.fills .filling { fill: var(--accent); stroke: none; animation: fills .26s cubic-bezier(.2, .7, .3, 1) both, cheer-out .24s .7s ease-in forwards; }
+.fills .runs { fill: none; stroke: #fff; stroke-width: 1.6; animation: runs .36s .12s ease-out both; }
+.fills .spark { fill: #fff; stroke: none; animation: sparks .5s .15s cubic-bezier(.2, .6, .4, 1) both; }
+.fills path:last-child { stroke-dasharray: 1 1.4; animation: tick-write .26s .12s cubic-bezier(.5, 0, .3, 1) both, tick-colour .24s .7s ease-in both, tick-springs .42s .28s ease-in-out; }
+@keyframes fills { from { transform: scale(0); } }
+@keyframes runs { from { transform: scale(.05); opacity: .5; } to { transform: scale(1); opacity: 0; } }
+@keyframes sparks { from { transform: rotate(var(--way)) translateX(3px) scale(.4); opacity: 0; } 25% { opacity: .95; } 60% { opacity: .95; } to { transform: rotate(var(--way)) translateX(9px) scale(1); opacity: 0; } }
+/* The path of the picture goes from right to left, and a hand writes it the other way. */
+@keyframes tick-write { 0% { stroke-dashoffset: 1.3; opacity: 0; } 1% { opacity: 1; } 100% { stroke-dashoffset: 2.4; } }
+@keyframes tick-colour { from { stroke: var(--on-accent); stroke-width: 2.6; } to { stroke: var(--accent); stroke-width: 2; } }
+@keyframes tick-springs { 30% { transform: scale(1.26); } 62% { transform: scale(.93); } 84% { transform: scale(1.03); } }
+.spark.at-0 { --way: 20deg; } .spark.at-1 { --way: 78deg; } .spark.at-2 { --way: 112deg; } .spark.at-3 { --way: 164deg; } .spark.at-4 { --way: 200deg; } .spark.at-5 { --way: 255deg; } .spark.at-6 { --way: 290deg; } .spark.at-7 { --way: 340deg; }
+/* At night and in Ember: it fills, and a few dark sparks. */
+.fills.calmly .runs { display: none; } .fills.calmly .spark { fill: var(--on-accent); animation-name: sparks-calmly; } .fills.calmly path:last-child { animation-name: tick-write, tick-colour, none; }
+.calmly .at-1 { --way: 110deg; } .calmly .at-2 { --way: 200deg; } .calmly .at-3 { --way: 290deg; }
+@keyframes sparks-calmly { from { transform: rotate(var(--way)) translateX(4px) scale(.4); opacity: 0; } 30% { opacity: .5; } to { transform: rotate(var(--way)) translateX(9px) scale(.8); opacity: 0; } }
+
+/* With a big button: a layer above everything that takes no taps. Each piece has its own distance, size, turn and time, set there. */
 .cheer { position: fixed; inset: 0; z-index: 40; width: auto; height: auto; max-width: none; max-height: none; margin: 0; border: 0; padding: 0; overflow: hidden; background: none; color: var(--text); }
 .cheer, .cheer * { pointer-events: none !important; }
 .cheer::backdrop { display: none; }

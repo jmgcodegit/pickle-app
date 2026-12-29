@@ -9,6 +9,7 @@ const PARTS = [
   ['Atkinson Hyperlegible Next', 'Lettering. SIL Open Font License 1.1', 'licences/licence_atkinson.txt'],
   ['Lucide', 'Icons. ISC License', 'licences/licence_lucide.txt'],
   ['jsQR', 'Reads the invite code. Apache License 2.0', 'licences/licence_jsqr.txt'],
+  ['Tesseract', 'Reads the words on a box, on this phone. Apache License 2.0', 'licences/licence_tesseract.txt'],
 ];
 const GOVERNMENT_LICENCE = 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/';
 const SLEEP_STUDY = 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12075199/';

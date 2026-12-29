@@ -4,7 +4,7 @@
  * or say that something is safe. As in the Android app (domain/Medicines.kt); test/medicines/cases.json holds both to it, and says all the rules in words. Pure, like domain.js.
  *
  *   medicine: { v: 1, name, strength, amount, why, toldBy, note, plan: { how: 'times', times: ['08:00', '14:00'] }, from, until, since, zone, checkedAt, checkedBy, stopped }
- *             and where wanted, with v: 2 if it changes when or how it is taken, moved, earlier, box, after, lasts and apart, as below
+ *             and where wanted, with v: 2 if it changes when or how it is taken, moved, earlier, box, after, lasts and apart, as below, and look: { picture: 'leaf', colour: 'green' }
  *   taken:    { v: 1, medicine: its id, what: 'taken'|'skipped', at, slot: '2026-06-10T08:00', due, by: a person's id, note }
  *
  * @typedef {{ how: 'times', times: number[], days: number[], each: number, first: string|null, parts: Object<number, string> } | { how: 'every', minutes: number } | { how: 'needed', gap: number|null, most: number|null }} Plan
@@ -12,13 +12,14 @@
  *   only every so many days, counted from the day first. parts: words for some of the times, "first thing", "evening". every: so many minutes after the last, in real
  *   time. needed: gap is the shortest time between two, in minutes, and most how many TIMES in any 24 hours, never tablets; null: nobody typed it.
  * @typedef {{ id: string, name: string, strength: string, amount: string, why: string, toldBy: string, note: string, plan: Plan, from: number, until: number|null, since: number,
- *   zone: string, checkedAt: number, checkedBy: string, stopped: number|null, moved: Object<string, string>, earlier: Earlier[], box: Box|null, after: string|null, lasts: number|null,
- *   apart: { from: string, minutes: number }[] }} Medicine
+ *   zone: string, checkedAt: number, checkedBy: string, stopped: number|null, moved: Object<string, string>, earlier: Earlier[], box: Box|null, after: string|null, lasts: number|null, archived: number|null,
+ *   apart: { from: string, minutes: number }[], look: import('./medicinelooks.js').Look|null }} Medicine
  *   amount: how much to take, word for word from the label. from, until: nothing is due before the one, or at the other or later. since: since when this plan counts, so that times from
  *   before it was made aren't missed. zone: where the set times were typed. checkedAt: when somebody held it against the box, 0 if nobody has. moved: set times that were moved by
  *   themselves, from a slot's name to when it is by the clock instead, no more than a day away. earlier: set times of before a change, so that what was taken by them stays in its place,
  *   oldest first. after: it begins when this other one is finished, and only once somebody says so; until then nothing of it is due. lasts: how many days it goes on, if that is what
- *   somebody typed; until is what counts. apart: at least so many minutes from another medicine, by its id, as the label says.
+ *   somebody typed; until is what counts. apart: at least so many minutes from another medicine, by its id, as the label says. look: the picture that somebody chose; js/medicinelooks.js has one for
+ *   those without.
  * @typedef {{ plan: Plan, from: number, to: number, still: boolean }} Earlier  A plan that counted from one moment up to another. still: only its times were moved, so one that isn't logged
  *   yet is due all the same.
  * @typedef {{ count: number, each: number, at: number, ends: boolean }} Box  So many tablets or whatever else were in the box at a moment, and so many go each time: both as somebody counted
@@ -37,6 +38,7 @@
  *   What to say before logging one more. None of it says that it can't be, or that it may.
  */
 import { DAY, HOUR, MINUTE, addDays, dateOf, daysBetween, momentOf, timeOf } from './format.js'
+import { lookFrom, lookJson } from './medicinelooks.js'
 
 /** What they are called in the private space. */
 export const MEDICINE = 'medicine'
@@ -124,6 +126,8 @@ export function standing(/** @type {Medicine} */ medicine, /** @type {Dose[]} */
   const again = plan.how === 'needed' ? againFrom(plan, taken) : null
   return {
     medicine, stage, due: runs ? times.due : null, coming: runs ? times.coming.filter((it) => it.at <= now + DAY) : [], next: (runs && times.coming[0]) || null, missed: runs ? times.missed : [],
+    // Put away. One that somebody goes on with on a phone that knows nothing of the archive is out of it again: what is due must never be hidden.
+    isArchived: medicine.archived !== null && (stage === 'stopped' || stage === 'over'),
     last: taken.at(-1) ?? null, inDay: taken.filter((it) => it.at > now - DAY).length, again: again !== null && again > now ? again : null, twice: twiceIn(medicine, taken, now), left: leftIn(medicine, mine),
   }
 }
@@ -305,9 +309,9 @@ const over = (before, parts) => JSON.parse(JSON.stringify({ ...(canRead(before) 
 /** @param {Medicine} it @param {object|null} [before] the document it was read from */
 export const medicineJson = (it, before = null) => over(before, {
   v: needsSecond(it) ? 2 : 1, name: it.name, strength: blank(it.strength), amount: blank(it.amount), why: blank(it.why), toldBy: blank(it.toldBy), note: blank(it.note), zone: blank(it.zone), plan: planJson(it.plan),
-  from: it.from, until: it.until ?? undefined, since: it.since === it.from ? undefined : it.since, checkedAt: it.checkedAt || undefined, checkedBy: it.checkedAt ? blank(it.checkedBy) : undefined, stopped: it.stopped ?? undefined,
+  from: it.from, until: it.until ?? undefined, since: it.since === it.from ? undefined : it.since, checkedAt: it.checkedAt || undefined, checkedBy: it.checkedAt ? blank(it.checkedBy) : undefined, stopped: it.stopped ?? undefined, archived: it.archived ?? undefined,
   moved: Object.keys(it.moved).length ? it.moved : undefined, earlier: it.earlier.length ? it.earlier.map((one) => ({ plan: planJson(one.plan), from: one.from, to: one.to, still: one.still })) : undefined,
-  box: it.box ? { count: it.box.count, each: it.box.each, at: it.box.at, ends: it.box.ends } : undefined, after: it.after ?? undefined, lasts: it.lasts ?? undefined, apart: it.apart.length ? it.apart : undefined,
+  box: it.box ? { count: it.box.count, each: it.box.each, at: it.box.at, ends: it.box.ends } : undefined, after: it.after ?? undefined, lasts: it.lasts ?? undefined, apart: it.apart.length ? it.apart : undefined, look: lookJson(it.look ?? null, canRead(before) ? before.look : undefined),
 })
 /** @param {Dose} it @param {object|null} [before] */
 export const doseJson = (it, before = null) => over(before, { v: 1, medicine: it.medicine, what: it.taken ? 'taken' : 'skipped', at: it.at, slot: it.slot ?? undefined, due: it.due ?? undefined, by: blank(it.by), note: blank(it.note) })
@@ -364,7 +368,7 @@ function boxFrom(json) {
 export function medicineFrom(/** @type {string} */ id, json) {
   if (!canRead(json)) return null
   // One that has ended or was stopped mustn't come back to life because the moment can't be read.
-  if (['from', 'until', 'since', 'checkedAt', 'stopped'].some((name) => (json[name] ?? null) !== null && moment(json, name) === null)) return null
+  if (['from', 'until', 'since', 'checkedAt', 'stopped', 'archived'].some((name) => (json[name] ?? null) !== null && moment(json, name) === null)) return null
   const from = moment(json, 'from')
   const plan = planFrom(json.plan)
   const name = words(json, 'name')
@@ -376,7 +380,7 @@ export function medicineFrom(/** @type {string} */ id, json) {
   return {
     id, name, strength: words(json, 'strength'), amount: words(json, 'amount'), why: words(json, 'why'), toldBy: words(json, 'toldBy'), note: words(json, 'note'), plan, from,
     until: moment(json, 'until'), since: moment(json, 'since') ?? from, zone: words(json, 'zone'), checkedAt: moment(json, 'checkedAt') ?? 0, checkedBy: words(json, 'checkedBy'), stopped: moment(json, 'stopped'),
-    moved, earlier, box, after, lasts, apart,
+    moved, earlier, box, after, lasts, apart, archived: moment(json, 'archived'), look: lookFrom(json.look),
   }
 }
 

@@ -1,5 +1,5 @@
 /**
- * The one place on the first screen for something said unasked, in this order: a temperature that needs help, "worth a call", what's new since they last looked, kind words.
+ * The one place on the first screen for something said unasked, in this order: a temperature that needs help, "worth a call", what's new since they last looked, "Pickle 2026 Wrapped", kind words.
  * No button ever moves for any of it. Without room to spare, "worth a call" stands in for a quieter line: "What to expect", or with a timer running the strip of the day.
  */
 import { MINUTE } from '../domain.js';
@@ -8,6 +8,7 @@ import { feverCard, feverToSay } from './fever.js';
 import { kindCard } from './comfort.js';
 import { pane, refresh } from './shell.js';
 import { sinceCard } from './handover.js';
+import { chapterCard } from './chapter.js';
 
 /** Where there turned out to be room, and how tall it may be there, for one kind of screen. `less` leaves out all but the fact itself. */
 let tried = { about: '', place: 'slot', least: 0, most: 0, less: false };
@@ -20,6 +21,8 @@ export function slot(log, now) {
   if (call) return call.noBirthDate ? ifRoom(callCard(call), () => callSeen(call, now)) : firmly(callCard(call), log, now);
   const since = sinceCard(log, now);
   if (since) return ifRoom(since);
+  const chapter = chapterCard(now);
+  if (chapter) return ifRoom(chapter);
   const card = kindCard(log, now);
   return card && { place: 'slot', card };
 }
@@ -62,13 +65,19 @@ function firmly(card, { running: { feed, sleep } }, now) {
 
 /** It goes as soon as the page would have to scroll. */
 let roomy = false;
+/** Without its second line, where that is all there is room for. */
+let brief = false;
 function ifRoom(card, onSeen = () => {}) {
   card.hidden = !roomy;
+  card.classList.toggle('brief', brief);
   queueMicrotask(() => {
     const there = document.querySelector('.now .aside');
     if (!there) return;
     there.hidden = false;
+    there.classList.remove('brief');
     roomy = fits();
+    brief = !roomy && Boolean(there.querySelector('.more'));
+    if (brief) { there.classList.add('brief'); roomy = fits(); }
     there.hidden = !roomy;
     if (roomy) onSeen();
   });

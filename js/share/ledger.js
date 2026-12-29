@@ -1,4 +1,5 @@
 import { Rights, adminOf, helpers, samePerson, stepUp } from '../rights.js'
+import { FACES } from '../faces.js'
 import { DEED, SEES, deedOf } from '../tasks.js'
 import { PRIVATE, PRIVATE_DOC, PRIVATE_LOG, bodyOf, deletedAcross, isDocument, isHousekeeping, isKeptBack, isMark, isPrivate, move, outside, twinOf } from '../private.js'
 import { idOfDoc, insideOf, isIdOfDoc } from './doc.js'
@@ -175,6 +176,8 @@ async function mayTurn(t, topic, before, after) {
   const isMine = (person) => Boolean(me && person) && samePerson(me, person, people)
   // Who sees what is for others to say.
   if (topic === TASKS && [before, after].some((it) => it?.type === SEES)) return false
+  // One's own animal is one's own, also if somebody else chose it first, and nobody else's is.
+  if (topic === FACES) return isMine((before ?? after)?.id)
   if (!before || isMine(before.addedBy)) return true
   if (topic !== TASKS || before.type !== DEED) return false
   const deed = (it) => (it?.type === DEED ? deedOf(it.id, it.at, it.addedBy, it.json) : null)

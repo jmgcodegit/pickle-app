@@ -1,5 +1,5 @@
 /* The private space, and a switch for one thing that is on or off. */
-.switch-row { width: calc(100% + 16px); margin-inline: -8px; border-radius: 16px; min-height: 60px; padding: 8px; display: flex; align-items: center; gap: 16px; text-align: left; } .switch-row > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.switch-row { width: calc(100% + 16px); margin-inline: -8px; border-radius: 16px; min-height: 60px; padding: 8px; display: flex; align-items: center; gap: 16px; text-align: left; } .switch-row > .says { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .switch { flex: none; box-sizing: border-box; width: 56px; height: 34px; border-radius: 99px; border: 2.5px solid var(--muted); background: var(--high); display: flex; align-items: center; padding: 0 5px; }
 .switch::before { content: ''; width: 17px; height: 17px; border-radius: 50%; background: var(--muted); transition: transform .15s; }
 [aria-checked='true'] > .switch { background: var(--accent); border-color: var(--accent); } [aria-checked='true'] > .switch::before { background: var(--on-accent); transform: translateX(19px) scale(1.35); }

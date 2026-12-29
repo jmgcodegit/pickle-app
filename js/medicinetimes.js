@@ -137,8 +137,11 @@ export function begun(/** @type {Medicine} */ medicine, /** @type {number} */ no
   return { ...medicine, after: null, from: now, since: now, until: lasts === null ? until : daysAfter(now, lasts), zone: zoneHere(), moved: {}, earlier: [], plan: plan.how === 'times' && plan.each > 1 ? { ...plan, first } : plan }
 }
 
+/** Put away, or taken out again. One that isn't over is stopped with it, which versions before 1.2.16 go by. Taken out it is stopped still, until somebody says that it goes on. @returns {Medicine} */
+export const archived = (/** @type {Medicine} */ medicine, /** @type {boolean} */ away, /** @type {boolean} */ isOver, /** @type {number} */ now) => (away ? { ...medicine, archived: now, stopped: medicine.stopped ?? (isOver ? null : now) } : { ...medicine, archived: null })
+
 /** As it is once somebody says that a stopped one goes on. Nothing was missed meanwhile. @returns {Medicine} */
-export const goingOn = (/** @type {Medicine} */ medicine, /** @type {number} */ now) => ({ ...medicine, stopped: null, since: now, earlier: before(medicine, medicine.stopped ?? now, false) })
+export const goingOn = (/** @type {Medicine} */ medicine, /** @type {number} */ now) => ({ ...medicine, stopped: null, archived: null, since: now, earlier: before(medicine, medicine.stopped ?? now, false) })
 
 // What was typed and doesn't fit together
 

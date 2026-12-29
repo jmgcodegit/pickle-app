@@ -1,9 +1,14 @@
-/** Who added what: a small letter, and only where there is someone to tell apart. */
+/** Who added what: their little animal, and only where there is someone to tell apart. */
 import { h } from './dom.js';
+import { face } from './face.js';
 import { marksOf } from '../domain.js';
+import { FACE, FACES, facesOf } from '../faces.js';
 
 export function marks(log) {
   const byId = marksOf(log.people.values(), log.me?.id, log.sharing.on);
+  let faces = null;
+  // Asked for where one is drawn, and then for everybody at once.
+  for (const [id, mark] of byId) if (!('face' in mark)) Object.defineProperty(mark, 'face', { get: () => (faces ??= facesOf(log.people.values(), log.space(FACES).all(FACE))).get(id) });
   const of = (entry) => byId.get(entry.addedBy) ?? null;
   // Not seen since the log moved.
   const away = new Set(log.away ?? []);
@@ -16,5 +21,17 @@ export function marks(log) {
   };
 }
 
-/** [said] is false where the row already says who in words. There are only four soft colours that can be told apart at night, so the next four people have a ring. */
-export const markBadge = (mark, said = true) => mark && h('span', { class: `mark t${mark.tint % 4}${mark.tint % 8 > 3 ? ' ringed' : ''}`, ...(said ? { role: 'img', 'aria-label': `added by ${mark.name}` } : { 'aria-hidden': 'true' }) }, mark.letters);
+/** [said] is false where the row already says who in words. */
+export const markBadge = (mark, said = true, large = false) => mark && face(mark.face, { large, class: 'mark', ...(said && { role: 'img', 'aria-label': `added by ${mark.name}` }) });
+
+/** The animals of [ids], each person once, beside words that name them. [who] is what [marks] gives. */
+export function badges({ byId }, ids, most = 3) {
+  const all = [...new Set((ids ?? []).map((id) => byId.get(id)).filter(Boolean))];
+  return all.length > 0 && h('span', { class: 'marks', 'aria-hidden': 'true' }, all.slice(0, most).map((it) => markBadge(it, false)));
+}
+
+/** [words] with whose they are after them, never alone on a line of its own. */
+export function endingWith(words, badge) {
+  const at = words.lastIndexOf(' ') + 1;
+  return badge ? [words.slice(0, at), h('span', { class: 'keep' }, words.slice(at), badge)] : words;
+}

@@ -4,7 +4,7 @@
  *
  * @typedef {{ name: string, strength: string, amount: string, note: string, why: string, toldBy: string, how: 'times'|'every'|'needed'|null, times: Object<number, string>,
  *   which: 'daily'|'days'|'each', days: number[], each: string, hours: string, most: string, start: 'now'|'day'|'after', startDay: string|null, after: string|null,
- *   end: 'open'|'days'|'date'|'box', lasts: string, lastDay: string|null, count: string, takes: string, apart: Object<string, string> }} Draft
+ *   end: 'open'|'days'|'date'|'box', lasts: string, lastDay: string|null, count: string, takes: string, apart: Object<string, string>, look: import('./medicinelooks.js').Look|null }} Draft
  *   times: words for each, by its minute, or ''. apart: hours, by the other's id.
  */
 import { addDays, dateOf, momentOf } from './format.js'
@@ -15,7 +15,7 @@ import { LONGEST_COURSE, LONGEST_GAP, MOST_DAYS_BETWEEN, MOST_IN_BOX, MOST_TIMES
 /** @type {Draft} */
 export const EMPTY = Object.freeze({
   name: '', strength: '', amount: '', note: '', why: '', toldBy: '', how: null, times: {}, which: 'daily', days: [], each: '', hours: '', most: '',
-  start: 'now', startDay: null, after: null, end: 'open', lasts: '', lastDay: null, count: '', takes: '', apart: {},
+  start: 'now', startDay: null, after: null, end: 'open', lasts: '', lastDay: null, count: '', takes: '', apart: {}, look: null,
 })
 
 const number = (text) => { const clean = text.trim().replace(',', '.'); const value = /^(\d+\.?\d*|\.\d+)$/.test(clean) ? Number(clean) : 0; return value > 0 && value <= MOST_IN_BOX ? value : null }
@@ -74,7 +74,7 @@ const START = ['start', 'startDay', 'after']
 export function medicineOf(/** @type {Draft} */ it, /** @type {Medicine|null} */ before, /** @type {Dose[]} */ doses, /** @type {number} */ now) {
   const began = before && draftOf(before)
   const same = (...fields) => Boolean(began) && picks(it, fields) === picks(began, fields)
-  const base = before ?? { id: crypto.randomUUID(), from: now, since: now, until: null, checkedAt: 0, checkedBy: '', stopped: null, moved: {}, earlier: [], plan: planOf(it, now) }
+  const base = before ?? { id: crypto.randomUUID(), from: now, since: now, until: null, checkedAt: 0, checkedBy: '', stopped: null, archived: null, moved: {}, earlier: [], plan: planOf(it, now) }
   const next = !before || same('how', 'times', 'which', 'days', 'each', 'hours', 'most') ? base : planned(base, planOf(it, now), doses, now)
   const sameStart = same(...START)
   const from = sameStart ? next.from : it.start === 'day' ? momentOf(it.startDay) : now
@@ -87,7 +87,7 @@ export function medicineOf(/** @type {Draft} */ it, /** @type {Medicine|null} */
   return {
     ...next, ...texts, zone: zoneHere(), from, since, after: it.start === 'after' ? it.after : null, earlier: sameStart || !before ? next.earlier : earlierWith(next, since, false), lasts, until,
     box: count === null ? null : { count, each: number(it.takes), at: same('count', 'takes') ? before.box.at : now, ends: it.end === 'box' },
-    apart: Object.entries(it.apart).map(([other, hours]) => ({ from: other, minutes: minutes(hours) })),
+    apart: Object.entries(it.apart).map(([other, hours]) => ({ from: other, minutes: minutes(hours) })), look: it.look,
   }
 }
 
@@ -102,7 +102,7 @@ export function draftOf(/** @type {Medicine} */ it) {
     days: isTimed ? plan.days : [], each: isTimed && plan.each > 1 ? String(plan.each) : '', hours: gap === null ? '' : hoursTyped(gap), most: plan.how === 'needed' && plan.most !== null ? String(plan.most) : '',
     start: after === null ? 'day' : 'after', startDay: after === null ? dateOf(it.from) : null, after, end: box?.ends ? 'box' : lasts !== null ? 'days' : until !== null ? 'date' : 'open',
     lasts: lasts === null ? '' : String(lasts), lastDay: until !== null && lasts === null ? dateOf(until - 1) : null, count: box ? String(box.count) : '', takes: box ? String(box.each) : '',
-    apart: Object.fromEntries(it.apart.map((one) => [one.from, hoursTyped(one.minutes)])),
+    apart: Object.fromEntries(it.apart.map((one) => [one.from, hoursTyped(one.minutes)])), look: it.look,
   }
 }
 
@@ -117,6 +117,6 @@ export function draftFrom(/** @type {import('./medicinelist.js').Pasted} */ it, 
     how: Object.keys(it.times).length || it.days.length || it.each !== null ? 'times' : it.every !== null ? 'every' : it.needed ? 'needed' : null,
     times: { ...it.times }, which: it.each !== null ? 'each' : it.days.length ? 'days' : 'daily', days: [...it.days], each: text(it.each), hours: gap === null ? '' : hoursTyped(gap), most: text(it.most),
     start: after ? 'after' : it.startDay ? 'day' : 'now', startDay: it.startDay, after, end: it.usedUp ? 'box' : it.lasts !== null ? 'days' : it.lastDay ? 'date' : 'open', lasts: text(it.lasts), lastDay: it.lastDay,
-    count: text(it.count), takes: text(it.takes), apart: Object.fromEntries(Object.entries(it.apart).flatMap(([name, one]) => (idOf(name) ? [[idOf(name), hoursTyped(one)]] : []))),
+    count: text(it.count), takes: text(it.takes), apart: Object.fromEntries(Object.entries(it.apart).flatMap(([name, one]) => (idOf(name) ? [[idOf(name), hoursTyped(one)]] : []))), look: it.look,
   }
 }

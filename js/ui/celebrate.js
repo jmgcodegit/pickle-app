@@ -1,6 +1,7 @@
 /**
- * Something was ticked off: the tick draws itself in its circle, and a few hearts and stars fly out. With the last of it the elephant comes up and says so.
- * It lies on top of the page in a layer of its own, which nothing redraws, takes no tap from anything, and is gone within a second or two. Nothing waits for it, and nothing of
+ * Something was ticked off. In a round tick box: the circle fills, the tick draws itself, and nothing of it is outside of that circle. With a big button: the tick comes up where the finger was, and a few hearts
+ * and stars fly out. With the last of it the elephant comes up and says so.
+ * What flies lies on top of the page in a layer of its own, which nothing redraws, takes no tap from anything, and is gone within a second or two. Nothing waits for it, and nothing of
  * it is kept, counted or sent. css/celebrate.css moves it. Calmer at night and in Ember, and nothing moves at all for whoever wants less motion: then the tick is simply there.
  */
 import { h } from './dom.js';
@@ -18,41 +19,58 @@ function isCalm() {
 }
 
 let tapped = null;
-document.addEventListener('click', ({ target }) => { tapped = target.closest?.('button') ?? null; }, true);
+document.addEventListener('click', ({ target, detail, clientX, clientY }) => {
+  const button = target.closest?.('button') ?? null;
+  // With a key, or from a screen reader, there is no finger: then it is the middle of the button.
+  tapped = button && { button, finger: detail > 0 && (clientX || clientY) ? { x: clientX, y: clientY } : middleOf(button) };
+}, true);
 
-const boxOf = (node) => {
-  const { left, top, width, height } = (node.querySelector('.icon') ?? node).getBoundingClientRect();
-  return { x: left + width / 2, y: top + height / 2, size: Math.min(width, height, 36) };
-};
-/** Call it while a tap is being answered, and give it to [celebrate] once what was asked for is done: where it was, should it have gone by then. */
-export const here = () => tapped?.isConnected && { node: tapped, words: tapped.textContent, box: boxOf(tapped) };
-
-/** Whether [node] can be seen at its middle, and not only something on top of it. */
-function isSeen(node) {
-  const { x, y } = boxOf(node);
-  const top = x > 0 && y > 0 && document.elementFromPoint(x, y);
-  return Boolean(top) && (node.contains(top) || top.contains(node));
+function middleOf(node) {
+  const { left, top, width, height } = node.getBoundingClientRect();
+  return { x: left + width / 2, y: top + height / 2 };
 }
+/** Call it while a tap is being answered, and give it to [celebrate] once what was asked for is done. Null where a circle was ticked: that is seen in the circle (see [fill]) and nowhere else. */
+export const here = () => (tapped?.button.isConnected && tapped.button.getAttribute('role') !== 'checkbox' ? tapped.finger : null);
 
-/** The circle that now has a tick in it, if there is one to be seen; else where the tap was. */
-function placeOf(ticks, spot) {
-  const front = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document;
-  const all = [...front.querySelectorAll('[data-tick]')];
-  const circle = ticks.map((tick) => all.find((it) => it.dataset.tick === tick && isSeen(it))).find(Boolean);
-  if (circle) return boxOf(circle);
-  return spot ? (spot.node.isConnected && spot.node.textContent === spot.words ? boxOf(spot.node) : spot.box) : null;
-}
-
-/** [spot]: from [here]. [ticks]: the data-tick of what shows it as ticked, the likeliest first. [all]: what to say if that was the last of it. */
-export function celebrate(spot, { ticks = [], all = null } = {}) {
+/** [spot]: from [here]. [all]: what to say if that was the last of it. */
+export function celebrate(spot, all = null) {
   if (isStill() || document.hidden) return;
   // The page has to be drawn with it first.
   requestAnimationFrame(() => {
     const calm = isCalm();
-    const place = placeOf(ticks, spot);
-    if (place) burst(place, calm);
+    if (spot) burst(spot, calm);
     if (all && !calm) beProud(all);
   });
+}
+
+// In the circle
+
+/** As long as css/celebrate.css takes, and a little for the page to be drawn. */
+const FILLS = 1200;
+const filling = new Map();
+
+/** The circle of [key] is about to be ticked, here and now. Call it before that is done, or it would be ticked for a moment without this. */
+export function fill(key) {
+  const now = Date.now();
+  for (const [other, { at }] of filling) if (Math.abs(now - at) > FILLS) filling.delete(other);
+  if (!isStill()) filling.set(key, { at: now, calm: isCalm() });
+}
+/** It couldn't be done. */
+export const drop = (key) => filling.delete(key);
+
+/**
+ * The circle that is ticked. Just after [fill] of its [key] it fills from the middle, the tick draws itself and springs a little, small sparks run to the edge, and it is the usual one again. All of that is
+ * part of the picture and cut off at its ring, so it moves with the page and is only seen where the circle is seen.
+ */
+export function tickCircle(done, key, { tint = 'muted', size = null } = {}) {
+  const now = done && filling.get(key);
+  if (!now || Math.abs(Date.now() - now.at) > FILLS) return icon(done ? 'circle-check' : 'circle', done ? 'accent' : tint, size);
+  const node = icon('circle-check', 'accent', `${size ?? ''} fills${now.calm ? ' calmly' : ''}`.trim());
+  const [, tick] = node.childNodes;
+  tick.setAttribute('pathLength', 1);
+  // The tick last, over all of it.
+  tick.before(h('circle', { class: 'filling', cx: 12, cy: 12, r: 11 }), h('circle', { class: 'runs', cx: 12, cy: 12, r: 10 }), ...Array.from({ length: now.calm ? 4 : 8 }, (_, n) => h('circle', { class: `spark at-${n}`, cx: 12, cy: 12, r: n % 2 ? 0.7 : 1 })));
+  return node;
 }
 
 // What flies
@@ -80,7 +98,7 @@ function layer(name, lasts, ...inside) {
   return node;
 }
 
-function burst({ x, y, size }, calm) {
+function burst({ x, y }, calm) {
   const count = calm ? 7 : 13;
   const reach = calm ? [20, 44] : [44, 88];
   const begin = Math.random();
@@ -97,7 +115,7 @@ function burst({ x, y, size }, calm) {
     });
   });
   const tick = h('svg', { class: 'ticked', viewBox: '0 0 24 24' }, h('circle', { cx: 12, cy: 12, r: 11 }), h('path', { d: 'M7.6 12.4l3 3L16.6 9', pathLength: 1 }));
-  put(layer(calm ? 'calm' : 'gay', 1200, h('div', { class: 'spot', 'aria-hidden': 'true' }, h('span', { class: 'ring' }), pieces, tick)), { '--at-x': px(x), '--at-y': px(y), '--circle': px(Math.max(size, 24) * (22 / 24) + 2) });
+  put(layer(calm ? 'calm' : 'gay', 1200, h('div', { class: 'spot', 'aria-hidden': 'true' }, h('span', { class: 'ring' }), pieces, tick)), { '--at-x': px(x), '--at-y': px(y), '--circle': '35px' });
 }
 
 // The last of it

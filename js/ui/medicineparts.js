@@ -2,6 +2,8 @@
 import { h } from './dom.js';
 import { icon } from './pictures.js';
 import { foldRow } from './bits.js';
+import { tickCircle } from './celebrate.js';
+import { lookPicture } from './lookpicture.js';
 import { onThis } from './device.js';
 import { clockFields } from './clock.js';
 import { addDays, clock, dateOf, dayName, longDayName, momentOf } from '../format.js';
@@ -12,15 +14,16 @@ export const nice = (words) => onThis(words)?.replaceAll('\'', '’');
 export const upper = (words) => words.replace(/^./, (it) => it.toUpperCase());
 export const small = (words) => words.replace(/^./, (it) => it.toLowerCase());
 
-/** The name of a page. [onBack] is to a page further out, and [onClose] out of all of it. */
-export const top = (title, { onBack = null, onClose = null } = {}) => h('div', { class: 'top-row', key: 'top' }, onBack && h('button', { class: 'round', 'aria-label': 'Back', onclick: onBack }, icon('chevron-left', 'muted')), h('h1', { class: 'large-title' }, title),
+/** The name of a page. [onBack] is to a page further out, and [onClose] out of all of it. [look]: the picture of the medicine it is about, and [onLook] is for a tap on it. */
+export const top = (title, { onBack = null, onClose = null, look = null, onLook = null } = {}) => h('div', { class: 'top-row', key: 'top' }, onBack && h('button', { class: 'round', 'aria-label': 'Back', onclick: onBack }, icon('chevron-left', 'muted')),
+  look && (onLook ? h('button', { class: 'look-button', 'aria-label': 'Choose its picture', onclick: onLook }, lookPicture(look)) : lookPicture(look)), h('h1', { class: 'large-title' }, title),
   onClose && h('button', { class: 'round', 'aria-label': 'Close', onclick: onClose }, icon('x', 'muted')));
-export const heading = (words) => h('h2', { class: 'medicine-heading', key: `heading ${words}` }, words);
+export const heading = (words, look = null) => h('h2', { class: 'medicine-heading', key: `heading ${words}` }, look && lookPicture(look, 'small'), words);
 export const quiet = (words, key = null) => words && h('p', { class: 'muted small', key }, words);
 /** Something to look at, or to ask somebody. Never in red: it is nobody's mistake. */
 export const notice = (words, key = words) => h('div', { class: 'to-look-at', key }, icon('circle-alert', 'accent', 'small'), h('p', null, words));
-/** A row that leads somewhere. */
-export const wayTo = (title, detail, onclick, key = title) => h('button', { class: 'setting-row', key, onclick }, h('span', null, h('b', { class: 'line' }, title), detail && h('span', { class: 'muted small line' }, detail)), icon('chevron-right', 'muted', 'small'));
+/** A row that leads somewhere. [look]: the picture of the medicine that it leads to. */
+export const wayTo = (title, detail, onclick, key = title, look = null) => h('button', { class: 'setting-row', key, onclick }, look && lookPicture(look), h('span', null, h('b', { class: 'line' }, title), detail && h('span', { class: 'muted small line' }, detail)), icon('chevron-right', 'muted', 'small'));
 
 /** Make it once for each sheet: it remembers which are open. fold(title, detail, inside, { begin: open from the start, key }), where [inside] is only made when it is. */
 export function folds(draw) {
@@ -64,14 +67,16 @@ export function tickSays({ state, doses }) {
   const count = doses.filter((it) => it.taken).length;
   return { taken: count > 1 ? `logged ${count} times` : 'taken', skipped: 'skipped', due: 'due', open: 'not logged', coming: 'to come' }[state];
 }
-const PICTURES = { taken: ['circle-check', 'accent'], skipped: ['minus', 'muted'], due: ['circle', 'accent'], open: ['circle', 'muted'], coming: ['circle', 'muted'] };
-export const tickPicture = ({ state }) => icon(...PICTURES[state], 'tick-picture');
+const PICTURES = { skipped: ['minus', 'muted'], due: ['circle', 'accent'], open: ['circle', 'muted'], coming: ['circle', 'muted'] };
+/** What the box of a dose is called, for its circle to be found again. */
+export const tickKey = ({ medicine, at }) => `${medicine} ${at}`;
+export const tickPicture = ({ state, doses }) => (state === 'taken' ? tickCircle(true, tickKey(doses.findLast((it) => it.taken)), { size: 'tick-picture' }) : icon(...PICTURES[state], 'tick-picture'));
 
 /** A row for each day, and in it a box for each time. [days] as from tickDays. */
 export function grid(days, now, onTick) {
   const most = Math.min(4, Math.max(1, ...days.map((it) => it.ticks.length)));
   const today = dateOf(now);
-  const box = (day, tick) => h('button', { class: `tick-box is-${tick.state}`, key: `${tick.slot?.name ?? ''} ${tick.at}`, 'data-tick': tick.doses.at(-1)?.id, 'aria-label': `${dayLabel(day, now)}, ${tickLabel(tick)}, ${tickSays(tick)}`, onclick: () => onTick(tick) },
+  const box = (day, tick) => h('button', { class: `tick-box is-${tick.state}`, key: `${tick.slot?.name ?? ''} ${tick.at}`, 'aria-label': `${dayLabel(day, now)}, ${tickLabel(tick)}, ${tickSays(tick)}`, onclick: () => onTick(tick) },
     // "am" on a line of its own: four times a day have to fit side by side.
     tickPicture(tick), h('span', null, clock(tick.at).split('\u00A0').map((it) => h('span', { class: 'line' }, it))));
   return h('div', { class: `tick-grid of-${most}`, key: 'grid' }, days.map(({ day, ticks }) => h('div', { class: 'tick-day', key: day, role: 'group', 'aria-label': dayLabel(day, now, true) },

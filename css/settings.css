@@ -12,6 +12,6 @@
 .credits .away { min-height: 48px; }
 /* Who shares the log, and inviting someone. */
 .people { display: flex; flex-direction: column; } .person { min-height: 56px; padding: 6px 0; display: flex; align-items: center; gap: 12px; text-align: left; }
-.person .who { flex: 1; min-width: 0; overflow-wrap: anywhere; } .person .muted { text-align: right; } .person .mark { min-width: 1.9rem; height: 1.9rem; font-size: .882rem; }
+.person .about { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; } .person .who { flex: 1 1 4.5em; min-width: 0; overflow-wrap: anywhere; } .person .muted { text-align: right; }
 .quietly { display: flex; flex-direction: column; } .choice.option { text-align: left; padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; } .choice.option b { font-size: 1rem; }
 .qr { display: block; width: min(100%, 21rem, 52vh); aspect-ratio: 1; margin-inline: auto; background: #fff; border-radius: 16px; } .qr path { fill: #000; }

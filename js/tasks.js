@@ -189,13 +189,19 @@ export function taskLine(tasks, me, now) {
   return those.length ? `${those.length} for ${whom}${those.length === 1 ? `: ${those[0].task.title}` : ''}` : null
 }
 
+const openTasks = (tasks, now) => tasks.filter((it) => !it.task.onlyThem && ['anyone', 'nobody', 'others'].includes(placeOf(it, new Set(), now))).sort(inOrder)
+/** Whoever is on it, or whom it is for. */
+const whoseTurn = (it) => (it.onIt ? [it.onIt.who] : it.people)
+/** The ids for each line of [tasksToHandOver], or null where it names nobody. */
+export const whoHandsOver = (tasks, now) => openTasks(tasks, now).slice(0, HANDED_OVER).map(whoseTurn)
+
 const HANDED_OVER = 6
 /** For whoever takes over: what is to be done now, whoever it is for, a line each. Not what only some may see, as the page is held up and sent. @param {(ids: string[]) => string} name */
 export function tasksToHandOver(tasks, name, now) {
-  const open = tasks.filter((it) => !it.task.onlyThem && ['anyone', 'nobody', 'others'].includes(placeOf(it, new Set(), now))).sort(inOrder)
+  const open = openTasks(tasks, now)
   const lines = open.slice(0, HANDED_OVER).map((it) => {
     const words = it.turn && turnWords(it.turn, now)
-    const who = it.onIt ? [it.onIt.who] : it.people
+    const who = whoseTurn(it)
     return [it.task.title, words && words[0].toLowerCase() + words.slice(1), who?.length && `for ${name(who)}`].filter(Boolean).join(', ')
   })
   return open.length > HANDED_OVER ? [...lines, `and ${open.length - HANDED_OVER} more`] : lines

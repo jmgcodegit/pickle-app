@@ -7,6 +7,7 @@ import { DAY, HOUR, MINUTE, addDays, dateOf, entry, running } from '../domain.js
 class PretendLog extends EventTarget {
   #rows = new Map();
   #waiting = 0;
+  #faces = new PretendSpace(() => this.me.id, () => this.#tell());
   #tasks = new PretendSpace(() => this.me.id, () => this.#tell());
   constructor(query) {
     super();
@@ -32,7 +33,7 @@ class PretendLog extends EventTarget {
     else if (kind !== 'empty') for (const it of days(Date.now(), day)) this.#rows.set(it.id, it);
     if (query.has('tasks')) madeUpTasks(this, this.#tasks);
   }
-  space(topic) { return topic === 'private' ? this.privately : this.#tasks; }
+  space(topic) { return topic === 'private' ? this.privately : topic === 'faces' ? this.#faces : this.#tasks; }
   get entries() { return [...this.#rows.values()].sort((a, b) => b.start - a.start || (a.id < b.id ? -1 : 1)); }
   byId(id) { return this.#rows.get(id) ?? null; }
   get running() { return running(this.entries); }

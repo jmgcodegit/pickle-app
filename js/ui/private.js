@@ -5,6 +5,7 @@ import { pill, switchRow } from './bits.js';
 import { app, ask, openSheet, refresh } from './shell.js';
 import { onThis } from './device.js';
 import { quiet, say } from './people.js';
+import { markBadge, marks } from './marks.js';
 import { listed } from '../people.js';
 import { clock, dayAside } from '../domain.js';
 
@@ -82,8 +83,11 @@ export function openPrivate() {
   };
   const others = () => space.people.filter((it) => !it.isMe);
 
-  const who = (chosen, everyone) => others().map((one) => switchRow(one.name, one.phones === 0 ? `Needs version 1.2.14 or newer on their phone first. ${everyone ? 'They are let in once it has.' : 'You are asked once it has.'}` : one.phones > 1 && `On ${one.phones} phones`, chosen.includes(one.name),
-    (yes) => { problem = null; all = false; picked = yes ? [...chosen, one.name] : chosen.filter((it) => it !== one.name); sheet.draw(); }, working));
+  const who = (chosen, everyone) => {
+    const { byId } = marks(app.log);
+    return others().map((one) => switchRow(one.name, one.phones === 0 ? `Needs version 1.2.14 or newer on their phone first. ${everyone ? 'They are let in once it has.' : 'You are asked once it has.'}` : one.phones > 1 && `On ${one.phones} phones`, chosen.includes(one.name),
+    (yes) => { problem = null; all = false; picked = yes ? [...chosen, one.name] : chosen.filter((it) => it !== one.name); sheet.draw(); }, working, markBadge(byId.get([...one.ids][0]), false, true)));
+  };
 
   /** Before it is there that is only what is switched on. After that it is done at once, as nobody loses anything by it. */
   function letEveryone(isIn) {

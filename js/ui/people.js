@@ -3,7 +3,8 @@ import { h } from './dom.js';
 import { icon } from './pictures.js';
 import { choices, pill } from './bits.js';
 import { app, openSheet, tell } from './shell.js';
-import { marks } from './marks.js';
+import { openFace, pictureRow } from './facepage.js';
+import { markBadge, marks } from './marks.js';
 import { decider, isAdmin, mayDecide, onlyOwn } from './may.js';
 import { store } from './settings/saving.js';
 import { isTaken, listed } from '../people.js';
@@ -89,7 +90,7 @@ export function openInvite() {
   ];
 
   const joined = (who) => [
-    h('div', { class: 'body', key: 'joined' }, h('h1', { class: 'large-title' }, `${listed(who.map((it) => it.name))} ${who.length === 1 ? 'has' : 'have'} joined`), say('Everything is now in one log. What anyone adds shows on every phone.')),
+    h('div', { class: 'body', key: 'joined' }, h('h1', { class: 'large-title' }, `${listed(who.map((it) => it.name))} ${who.length === 1 ? 'has' : 'have'} joined`), h('p', null, who.map((it) => markBadge(it, false, true))), say('Everything is now in one log. What anyone adds shows on every phone.')),
     h('div', { class: 'foot' }, h('div', { class: 'row' }, pill('Invite someone else', () => { before = new Set(marks(log).here); showing = false; sheet.draw(); }), pill('Done', () => sheet.close(), { main: true }))),
   ];
 
@@ -116,9 +117,10 @@ export function openCan(person) {
       ids().length > 0 && onlyOwn(marks(app.log).byId.get(ids()[0]) ?? person) && h('div', { class: 'stack', key: 'tasks' }, say(`Which tasks does ${person.name} see?`),
         options('Which tasks they see', [[false, 'Only theirs', 'Those for them and for anyone.'], [true, 'All tasks', 'But not those marked for only some.']], board().seesAll(ids()[0]), (all) => store(book().letSee(ids()[0], all))),
         quiet('The others are only hidden on the screen.')),
+      pictureRow(marks(app.log).byId.get(ids()[0])),
       quiet('It counts once their phone has heard of it. An Android phone needs version 1.2.8 or newer for it.')),
     h('div', { class: 'foot' }, pill('Close', () => sheet.close())),
-  ]);
+  ], { tells: true });
 }
 
 // ---- Changing who can see the log ----
@@ -191,8 +193,9 @@ export function askName() {
 
 /** The people in the settings, this phone first. */
 export const personRow = (mark, badge, canChange) => {
-  const inside = [badge, h('span', { class: 'who' }, `${mark.name}${mark.isMe ? ' (you)' : ''}`), h('span', { class: 'muted small' }, whatTheyCan(mark))];
-  return canChange && !mark.isMe
+  const inside = [badge, h('span', { class: 'about' }, h('span', { class: 'who' }, `${mark.name}${mark.isMe ? ' (you)' : ''}`), h('span', { class: 'muted small' }, whatTheyCan(mark)))];
+  if (mark.isMe) return h('button', { class: 'person', key: mark.name, 'aria-label': `${mark.name} (you): ${whatTheyCan(mark)}. Choose your animal`, onclick: () => openFace(mark) }, inside, icon('chevron-right', 'muted', 'small'));
+  return canChange
     ? h('button', { class: 'person', key: mark.name, 'aria-label': `${mark.name}: ${whatTheyCan(mark)}. Change`, onclick: () => openCan(mark) }, inside, icon('chevron-right', 'muted', 'small'))
     : h('div', { class: 'person', key: mark.name }, inside);
 };

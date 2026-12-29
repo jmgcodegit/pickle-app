@@ -19,8 +19,8 @@ export const choices = (name, options, chosen, onChoose, { wrap = false } = {}) 
     h('button', { class: 'choice', role: 'radio', 'aria-checked': String(value === chosen), 'aria-label': said, onclick: () => onChoose(value) }, words)));
 
 /** One thing that is on or off, with a line about it. */
-export const switchRow = (words, about, on, onChange, disabled = false) => h('button', { class: 'switch-row', key: words, role: 'switch', 'aria-checked': String(on), disabled, onclick: () => onChange(!on) },
-  h('span', null, h('span', { class: 'line' }, words), about && h('span', { class: 'muted small line' }, about)), h('span', { class: 'switch', 'aria-hidden': 'true' }));
+export const switchRow = (words, about, on, onChange, disabled = false, picture = null) => h('button', { class: 'switch-row', key: words, role: 'switch', 'aria-checked': String(on), disabled, onclick: () => onChange(!on) },
+  picture, h('span', { class: 'says' }, h('span', { class: 'line' }, words), about && h('span', { class: 'muted small line' }, about)), h('span', { class: 'switch', 'aria-hidden': 'true' }));
 
 /** The colours of a poo. The rare one is behind "Other", which [others] says was tapped and [more] is for. */
 export function stoolChoices(chosen, others, set, more) {

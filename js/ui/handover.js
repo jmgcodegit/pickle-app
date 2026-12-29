@@ -11,8 +11,9 @@ import { medicinesToHandOver } from '../medicinewords.js';
 import { HAND_TO, ONLY_LOGGED, QUESTIONS_TO_ASK, awaySince, closed, handover, handoverText, opened, putAway, sinceFor, sinceLine, visitsFrom, visitsText } from '../handover.js';
 import { MINUTE } from '../domain.js';
 import { listed } from '../people.js';
-import { tasksToHandOver } from '../tasks.js';
+import { tasksToHandOver, whoHandsOver } from '../tasks.js';
 import { board } from './taskwork.js';
+import { badges, endingWith, marks } from './marks.js';
 
 const OPEN = 'pickle-open';
 /** When the app was open here: three moments. Nothing else is remembered, and it never leaves the phone. */
@@ -78,6 +79,8 @@ export function openHandover(since = null) {
     try { await navigator.clipboard.writeText(text); tell('Copied'); } catch { tell('That couldn’t be copied.', { trouble: true }); }
   }
   const row = ({ label, value }, picture) => h('div', null, sign(...picture), h('div', null, h('dt', null, label), h('dd', null, h('b', null, value.split(' · ')[0]), ...value.split(' · ').slice(1).map((it, i) => ` ${i ? '· ' : ''}${it}`))));
+  /** A line for each task, with whose it is. */
+  const toDo = ({ label, value }, picture) => { const [ids, who] = [whoHandsOver(board().list(Date.now()), Date.now()), marks(app.log)]; return h('div', null, sign(...picture), h('div', null, h('dt', null, label), h('dd', null, value.split('\n').map((it, i) => h('b', { class: 'line' }, endingWith(it, badges(who, ids[i]))))))); };
   const sheet = openSheet('Handing over', () => {
     const card = facts();
     return [
@@ -85,7 +88,7 @@ export function openHandover(since = null) {
         h('div', null, h('h1', { class: 'large-title' }, 'Handing over'), h('p', { class: 'muted' }, `${card.title} · ${card.written}`)),
         since === null && takingOver(parent, (id) => { if (id !== 'MIDWIFE') parent = id; setHandTo(id); sheet.draw(); }),
         h('p', { class: 'strong' }, card.since),
-        h('dl', { class: 'told' }, card.rows.map((it) => row(it, PICTURES[it.label])),
+        h('dl', { class: 'told' }, card.rows.map((it) => (it.label === 'To do' ? toDo : row)(it, PICTURES[it.label])),
           card.questions.length > 0 && h('div', { key: 'questions' }, icon('circle-question-mark', 'accent'), h('div', null, h('dt', null, QUESTIONS_TO_ASK), h('dd', null, h('ul', { class: 'asked' }, card.questions.map((it) => h('li', null, it))))))),
         card.feeds && h('div', { class: 'stack' }, h('h2', { class: 'title' }, card.feeds.heading), h('p', null, card.feeds.total),
           h('dl', { class: 'told lines' }, card.feeds.list.map((it) => h('div', null, h('dt', null, it.label), h('dd', null, it.value)))), card.feeds.earlier && h('p', { class: 'muted small' }, card.feeds.earlier)),

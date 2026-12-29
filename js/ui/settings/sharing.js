@@ -38,7 +38,7 @@ export function sharingSettings() {
       h('div', { class: 'state', role: 'status' }, icon(picture, sharing.state === 'live' ? 'wet' : 'muted'), h('div', null, h('p', { class: 'strong' }, state), quiet(about),
         sharing.state === 'live' && sharing.message && h('p', { class: 'small' }, sharing.message))),
       whoDecides(),
-      everyone.length > 0 && h('div', { class: 'people' }, everyone.map((it) => personRow(it, markBadge(it, false), mayDecide()))),
+      everyone.length > 0 && h('div', { class: 'people' }, everyone.map((it) => personRow(it, markBadge(it, false, true), mayDecide()))),
       awaited.length > 0 && h('p', { class: 'small' }, waitingFor(awaited)),
       mayDecide() && pill('Invite someone', openInvite, { icon: 'qr-code' }),
       adminButtons(),

@@ -3,10 +3,14 @@
 import { h } from './dom.js';
 import { choices, pill } from './bits.js';
 import { app, openSheet, tell } from './shell.js';
+import { lookPicture } from './lookpicture.js';
+import { openLook } from './medicinelook.js';
 import { book, change } from './medicinetaking.js';
-import { dayLabel, folds, heading, nice, notice, quiet, small, top, typedList } from './medicineparts.js';
+import { dayLabel, folds, heading, nice, notice, quiet, small, top, typedList, upper, wayTo } from './medicineparts.js';
+import { openPicture } from './medicinepicture.js';
 import { EMPTY, draftOf, medicineOf, missingIn } from '../medicinedraft.js';
 import { medicineFrom, medicineJson } from '../medicines.js';
+import { lookWords, looksOf } from '../medicinelooks.js';
 import { noMatch } from '../medicinetimes.js';
 import { DAYS, noMatchWords } from '../medicinewords.js';
 import { timeOfDay } from '../pump.js';
@@ -17,9 +21,9 @@ const digits = (text) => text.replace(/\D/g, '').slice(0, 2);
 
 /**
  * [before]: the one to change, or null for a new one, begun as [draft]. [title], [note] and [onSkip], "Leave this one out", are for going through a list, where [onSaved] gets each that was
- * saved, and [onBack] is told that somebody went back.
+ * saved, and [onBack] is told that somebody went back. [how]: the label's own words, beside when to take it.
  */
-export function openMedicineEditor({ before = null, draft: begun = null, title = null, note = null, onSkip = null, onSaved = null, onBack = null } = {}) {
+export function openMedicineEditor({ before = null, draft: begun = null, title = null, note = null, how = null, onSkip = null, onSaved = null, onBack = null } = {}) {
   const draft = structuredClone(begun ?? (before ? draftOf(before) : { ...EMPTY }));
   const first = JSON.stringify(draft);
   let leaving = false;
@@ -31,6 +35,12 @@ export function openMedicineEditor({ before = null, draft: begun = null, title =
   const fold = folds(() => sheet.draw());
   const set = (more) => { Object.assign(draft, more); leaving = false; sheet.draw(); };
   const isSame = () => leaving || JSON.stringify(draft) === first;
+
+  /** Its picture, as it is while it is typed: what was chosen, or what the others leave it. */
+  const lookNow = () => { const { medicines } = book().read; const it = { ...draft, id: before?.id ?? '' }; return looksOf(before ? medicines.map((one) => (one.id === it.id ? it : one)) : [...medicines, it]).get(it.id); };
+  const choose = () => openLook({ ...draft, id: before?.id ?? '' }, lookNow(), (look) => { set({ look }); return true; }, 'Take this one');
+  /** Then nothing of what stands on the box is another, and it needn't be held against it once more. */
+  const isOnlyLook = () => before && JSON.stringify(draft) !== first && JSON.stringify({ ...draft, look: null }) === JSON.stringify({ ...JSON.parse(first), look: null });
 
   async function save(medicine) {
     // Two taps by a shaky thumb are one.
@@ -106,7 +116,7 @@ export function openMedicineEditor({ before = null, draft: begun = null, title =
 
   const check = (now) => [
     top('Check it against the box', { onBack: () => { ready = null; sheet.draw(); } }),
-    h('div', { class: 'body medicines check', key: 'check' }, h('p', null, 'Hold the box beside this. Is every word and every number as on its label?'), h('h2', { class: 'large-title' }, ready.name), typedList(ready, book().read.medicines, now, { strength: true }),
+    h('div', { class: 'body medicines check', key: 'check' }, h('p', null, 'Hold the box beside this. Is every word and every number as on its label?'), h('div', { class: 'medicine', key: 'name' }, lookPicture(lookNow()), h('h2', { class: 'large-title' }, ready.name)), typedList(ready, book().read.medicines, now, { strength: true }),
       noMatch(ready) && notice(nice(noMatchWords(noMatch(ready), ready)), 'no-match'), !before && quiet('Until it is checked, nobody is reminded of it.')),
     h('div', { class: 'foot', key: 'check-foot' }, pill('It matches the box', () => save({ ...ready, checkedAt: Date.now(), checkedBy: app.log.me?.id ?? '' }), { main: true, disabled: saving }),
       h('div', { class: 'row either' }, pill('Go back', () => { ready = null; sheet.draw(); }), !before && pill('Check it later', () => save(ready), { disabled: saving }))),
@@ -121,17 +131,18 @@ export function openMedicineEditor({ before = null, draft: begun = null, title =
     const apart = Object.keys(draft.apart).length;
     return [
       top(title ?? (before ? `Change ${before.name}` : 'Add a medicine'), { onBack: () => { sheet.away(); if (!sheet.dialog.open) onBack?.(); } }),
-      h('div', { class: 'body medicines', key: 'fields' }, note && notice(note, 'note'), quiet('Only what stands on the box or the label. If something isn’t there, leave it empty.'),
+      h('div', { class: 'body medicines', key: 'fields' }, note && notice(note, 'note'), !before && !begun && isSame() && pill('Take a picture of the box', () => { sheet.close(); openPicture(); }, { icon: 'camera' }), quiet('Only what stands on the box or the label. If something isn’t there, leave it empty.'),
         field('Name, as on the box', 'name'), field('Strength and kind', 'strength', { hint: 'As on the box: tablets, capsules, syrup' }), field('How much to take each time', 'amount', { hint: 'Word for word from the label' }),
         field('Words from the label', 'note', { hint: 'With food, whole with water, no alcohol', rows: 2 }), quiet('They are shown each time it is due.'),
-        h('section', { class: 'stack', key: 'when' }, heading('When'), list('When', [['times', 'At set times'], ['every', 'Every so many hours'], ['needed', 'Only when needed']], draft.how, (how) => { adding = null; set({ how }); }), plan()),
+        wayTo('Picture', `${upper(lookWords(lookNow()))}. Tap for another one`, choose, 'look', lookNow()),
+        h('section', { class: 'stack', key: 'when' }, heading('When'), how && h('p', { class: 'from-label', key: 'how' }, how), list('When', [['times', 'At set times'], ['every', 'Every so many hours'], ['needed', 'Only when needed']], draft.how, (how) => { adding = null; set({ how }); }), plan()),
         h('section', { class: 'stack', key: 'starts' }, heading('Starts'), starts(others, now)), h('section', { class: 'stack', key: 'ends' }, heading('Ends'), ends(now)),
         draft.end !== 'box' && fold('Count what is in the box', draft.count ? `${draft.count}, and ${draft.takes} each time` : 'Then it says how many should be left', inTheBox, { begin: draft.count !== '' }),
         others.length > 0 && fold('Keep apart from another one', apart ? `${apart} chosen` : 'If the label says so', () => keptApart(others), { begin: apart > 0 }),
         fold('What it is for, and who said so', [draft.why, draft.toldBy].filter(Boolean).join(', ') || 'If you like', () => [field('What it is for', 'why'), field('Who said to take it', 'toldBy', { hint: 'The ward, the GP' })])),
       h('div', { class: 'foot', key: 'fields-foot' }, leaving && h('p', { class: 'strong', role: 'alert' }, 'Leave without saving?'), missing && quiet(nice(missing), 'missing'),
         leaving && pill('Leave', () => { sheet.close(); onBack?.(); }), onSkip && pill('Leave this one out', () => { sheet.close(); onSkip(); }),
-        pill('Next: check it against the box', () => { ready = medicineOf(draft, before, book().read.doses, Date.now()); sheet.draw(); sheet.dialog.querySelector('.body').scrollTop = 0; }, { main: true, disabled: Boolean(missing) || adding !== null })),
+        isOnlyLook() ? pill('Save', () => save({ ...before, look: draft.look }), { main: true, disabled: saving }) : pill('Next: check it against the box', () => { ready = medicineOf(draft, before, book().read.doses, Date.now()); sheet.draw(); sheet.dialog.querySelector('.body').scrollTop = 0; }, { main: true, disabled: Boolean(missing) || adding !== null })),
     ];
   }, { whole: true, tells: true, onAway: () => { if (ready) { ready = null; return false; } if (isSame()) return true; leaving = true; return false; } });
 }

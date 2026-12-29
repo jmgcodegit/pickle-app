@@ -1,7 +1,9 @@
 /** One box of the days, large: to say that it was taken or skipped, to move it, or to take back what was logged. As in the Android app (ui/medicines/TickParts.kt). */
 import { h } from './dom.js';
 import { choices, pill } from './bits.js';
+import { lookPicture } from './lookpicture.js';
 import { app, openSheet } from './shell.js';
+import { badges, marks } from './marks.js';
 import { book, change, isLooking, lookingLine, skip, take, takeAway } from './medicinetaking.js';
 import { dayLabel, howMuch, nearestTime, nice, notice, quiet, tickLabel, timeFields, top, wayTo } from './medicineparts.js';
 import { MISSED_DOSE } from '../medicineadvice.js';
@@ -28,9 +30,9 @@ export function openTick(id, at) {
     const canLog = medicine.checkedAt > 0 && medicine.after === null && !tick.doses.length;
     const mayMove = !tick.doses.length && slot && book().mayChange && medicine.stopped === null && medicine.after === null && medicine.plan.how !== 'needed';
     return [
-      top(medicine.name, { onBack: () => sheet.close() }),
+      top(medicine.name, { onBack: () => sheet.close(), look: book().looks.get(id) }),
       h('div', { class: 'body medicines' }, h('p', { class: 'title' }, `${dayLabel(dateOf(tick.at), now, true)}, ${tickLabel(tick)}`), slot?.was && quiet(`Moved from ${clock(slot.was)}.`, 'was'), h('div', { class: 'stack' }, howMuch(medicine)),
-        tick.doses.map((dose) => h('section', { class: 'card', key: dose.id }, h('p', null, `${dose.taken ? 'Taken' : 'Skipped'} ${atWhen(dose.at, now)}${book().name(dose.by) ? `, logged by ${book().name(dose.by)}` : ''}`), book().mayTakeBack(dose) && pill('Take this away', () => then(takeAway(dose))))),
+        tick.doses.map((dose) => h('section', { class: 'card', key: dose.id }, h('p', { class: 'by' }, badges(marks(app.log), [dose.by]), `${dose.taken ? 'Taken' : 'Skipped'} ${atWhen(dose.at, now)}${book().name(dose.by) ? `, logged by ${book().name(dose.by)}` : ''}`), book().mayTakeBack(dose) && pill('Take this away', () => then(takeAway(dose))))),
         tick.state === 'open' && quiet(`${missedWords([tick], now)} ${MISSED_DOSE}`, 'missed'), !medicine.checkedAt && quiet('It has to be checked against the box first.', 'unchecked'),
         mayMove && wayTo('Take it at another time', 'Only this one, or this and all later ones', () => { sheet.close(); openMove(id, slot); }), lookingLine(id)),
       canLog && h('div', { class: 'foot' },
@@ -65,7 +67,7 @@ export function openMove(id, slot) {
     const save = async () => { if (await change(book().move(id, slot, to, way), `${medicine.name}: ${atWhen(to, now)} instead`, 'That couldn’t be moved. Look again')) sheet.close(); };
     return [
       top('Another time', { onBack: () => sheet.close() }),
-      h('div', { class: 'body medicines' }, h('p', null, `${medicine.name}, ${atWhen(slot.at, now)}`),
+      h('div', { class: 'body medicines' }, h('div', { class: 'medicine', key: 'what' }, lookPicture(book().looks.get(id)), h('p', null, `${medicine.name}, ${atWhen(slot.at, now)}`)),
         h('div', { class: 'stack', key: 'to' }, h('p', { class: 'strong' }, to === null ? 'Choose the new time' : `Now ${atWhen(to, now)}`), timeFields(to ?? slot.at, `Instead of ${clock(slot.at)}`, (time) => { to = nearestTime(time, slot.was ?? slot.at); sheet.draw(); })),
         to !== null && isTimed && h('div', { class: 'one-by-one', key: 'which' }, choices('How much of it goes along', WAYS, which, (it) => { which = it; sheet.draw(); })),
         moved?.not && notice(nice(moved.not), 'not'),

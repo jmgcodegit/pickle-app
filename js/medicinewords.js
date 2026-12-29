@@ -47,15 +47,15 @@ export const dueWords = (/** @type {Slot} */ { at }, /** @type {number} */ now) 
 const byName = (a, b) => { const [x, y] = [a.name.toLowerCase(), b.name.toLowerCase()]; return x < y ? -1 : x > y ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0 }
 const first = (/** @type {Standing[]} */ all, slot) => all.filter(slot).sort((a, b) => slot(a).at - slot(b).at || byName(a.medicine, b.medicine))
 
-/** The one line on the first screen, "Examplin at 6:00 pm", "Examplin, due now", "Examplin, was due at 2:00 pm, and 1 more": { text, isDue }. Null if nothing is due or comes in the next 24 hours. */
+/** The one line on the first screen, "Examplin at 6:00 pm", "Examplin, due now", "Examplin, was due at 2:00 pm, and 1 more": { text, isDue, medicine: the id of the one it names }. Null if nothing is due or comes in the next 24 hours. */
 export function medicineLine(/** @type {Standing[]} */ all, /** @type {number} */ now) {
   const due = first(all, (it) => it.due)
-  if (due.length) return { text: `${due[0].medicine.name}, ${small(dueWords(due[0].due, now))}${due.length > 1 ? `, and ${due.length - 1} more` : ''}`, isDue: true }
+  if (due.length) return { text: `${due[0].medicine.name}, ${small(dueWords(due[0].due, now))}${due.length > 1 ? `, and ${due.length - 1} more` : ''}`, isDue: true, medicine: due[0].medicine.id }
   const [next, ...others] = first(all, (it) => it.coming[0])
   if (!next) return null
   const { at } = next.coming[0]
   const together = others.filter((it) => it.coming[0].at === at).length
-  return { text: `${next.medicine.name}${together ? ` and ${together} more` : ''} ${atWhen(at, now)}`, isDue: false }
+  return { text: `${next.medicine.name}${together ? ` and ${together} more` : ''} ${atWhen(at, now)}`, isDue: false, medicine: next.medicine.id }
 }
 
 /** For one that is only taken when needed, by what was typed and logged alone. */

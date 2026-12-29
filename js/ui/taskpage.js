@@ -2,7 +2,10 @@
 import { h } from './dom.js';
 import { icon } from './pictures.js';
 import { choices, foldRow, pill } from './bits.js';
+import { fill, tickCircle } from './celebrate.js';
 import { clockFields } from './clock.js';
+import { badges, marks } from './marks.js';
+import { app } from './shell.js';
 import { away } from './guide.js';
 import { onThis } from './device.js';
 import { comment, finish, goOn, handBack, letGo, notNow, onItWords, removeTask, tick, tomorrowMorning, whenShort, whenWithin, whom } from './taskwork.js';
@@ -50,18 +53,20 @@ export function taskPage(id, { draw, onEdit, onBack }) {
       draw();
     };
     return question('Who did it, and when?',
-      others.length > 0 && choices('Who did it', [[null, 'Me'], ...others], who, (it) => { who = it; draw(); }, { wrap: true }),
+      others.length > 0 && choices('Who did it', [[null, h('span', { class: 'with-icon' }, face([all.id]), 'Me')], ...others.map(([id, name]) => [id, h('span', { class: 'with-icon' }, face([id]), name)])], who, (it) => { who = it; draw(); }, { wrap: true }),
       choices('When', [[0, 'Just now'], [60, '1 hour ago'], [null, picked === null ? 'Another time' : whenShort(picked, now)]], ago, (it) => { ago = it; picked = it === null ? now : null; draw(); }, { wrap: true }),
       ago === null && clockFields(at, 'When it was', type),
       pill('Done', () => { finish(it, who, at); onBack(); }, { icon: 'check', main: true }));
   }
+
+  const face = (ids) => badges(marks(app.log), ids);
 
   /** Notes and comments, and one line to add another. */
   function said(all, it, now) {
     const list = taskLog(it).filter((deed) => deed.did === 'said' || (deed.did === 'back' && deed.text.trim())).reverse();
     const add = (field) => { if (!words.trim()) return; comment(it, words); words = ''; if (field) field.value = ''; draw(); };
     return h('section', { class: 'stack', key: 'said' },
-      list.map((deed) => h('div', { key: deed.id }, h('p', { class: 'muted small' }, [all.name(deed.who) && capital(all.name(deed.who)), all.name(deed.who) ? whenWithin(deed.at, now) : whenShort(deed.at, now)].filter(Boolean).join(', ')), h('p', { class: 'as-typed' }, deed.text))),
+      list.map((deed) => h('div', { key: deed.id }, h('p', { class: 'muted small by' }, face([deed.who]), [all.name(deed.who) && capital(all.name(deed.who)), all.name(deed.who) ? whenWithin(deed.at, now) : whenShort(deed.at, now)].filter(Boolean).join(', ')), h('p', { class: 'as-typed' }, deed.text))),
       all.rights.mayDo(it) && h('div', { class: 'new-task' }, h('input', { class: 'field', 'aria-label': 'Comment', placeholder: 'Add a note or a question', autocapitalize: 'sentences', autocomplete: 'off', enterkeyhint: 'done', value: words,
         oninput: (e) => { words = e.target.value; draw(); }, onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); add(e.target); } } }),
       words.trim() && h('button', { class: 'round add', 'aria-label': 'Add the comment', onclick: (e) => add(e.target.closest('.new-task').querySelector('input')) }, icon('plus'))));
@@ -74,8 +79,8 @@ export function taskPage(id, { draw, onEdit, onBack }) {
       done: () => `Done${by(deed.who)}${deed.by !== deed.who && !all.idsOf(deed.who).has(deed.by) ? `, written down${by(deed.by)}` : ''}`, back: () => `Handed back${by(deed.who)}, for anyone`,
       given: () => `Given to ${whom(all, deed.people)}${by(deed.who)}`, changed: () => `Changed${by(deed.who)}: ${deed.text}`,
     })[deed.did]();
-    const rows = [...taskLog(it).filter((deed) => deed.did !== 'said').map((deed) => [deed.id, deed.at, tell(deed)]), ['added', it.task.at, `Added${by(it.task.by)}`]];
-    return h('div', { class: 'stack' }, rows.map(([key, at, text]) => h('div', { key }, h('p', null, text), h('p', { class: 'muted small' }, whenShort(at, now)))));
+    const rows = [...taskLog(it).filter((deed) => deed.did !== 'said').map((deed) => [deed.id, deed.at, tell(deed), deed.who]), ['added', it.task.at, `Added${by(it.task.by)}`, it.task.by]];
+    return h('div', { class: 'stack' }, rows.map(([key, at, text, who]) => h('div', { key }, h('p', null, text), h('p', { class: 'muted small by' }, face([who]), whenShort(at, now)))));
   }
 
   return {
@@ -88,18 +93,18 @@ export function taskPage(id, { draw, onEdit, onBack }) {
       const lastBy = last && (all.name(last.who) ? ` by ${all.name(last.who)}` : '');
       const step = ({ id: key, text }) => {
         const ticked = (task.guide ? read : it.ticked).has(key);
-        const onclick = () => { if (task.guide) { if (!read.delete(key)) read.add(key); draw(); } else tick(it, key, !ticked); };
+        const onclick = () => { if (task.guide) { if (!read.delete(key)) { read.add(key); fill(key); } draw(); } else tick(it, key, !ticked); };
         return h('button', { class: ticked ? 'step-row was-done' : 'step-row', key, role: 'checkbox', 'aria-checked': String(ticked), disabled: !(task.guide || (may && open)), onclick },
-          icon(ticked ? 'circle-check' : 'circle', ticked ? 'accent' : 'muted'), h('span', null, text));
+          tickCircle(ticked, key), h('span', null, text));
       };
       const mine = onIt && all.me.has(onIt.who);
       return [
         h('div', { class: 'body one-task', key: `task ${id}` },
           h('div', { class: 'about' }, [turn && turnWords(turn, now), task.guide && 'Only instructions', !open && last && `Done ${whenWithin(last.at, now)}${lastBy}`].filter(Boolean).map((line) => h('p', { class: 'strong accent' }, line)),
-            all.isShared && !task.guide && h('p', { class: 'muted' }, `For ${whom(all, it.people)}${task.onlyThem ? ', and only they see it' : ''}`),
+            all.isShared && !task.guide && h('p', { class: 'muted by' }, face(it.people), `For ${whom(all, it.people)}${task.onlyThem ? ', and only they see it' : ''}`),
             task.plan?.again && h('p', { class: 'muted' }, againWords(task.plan)),
-            open && last && h('p', { class: 'muted' }, `Last done ${whenWithin(last.at, now)}${lastBy}`),
-            onIt && h('p', { class: 'strong' }, `${capital(onItWords(all, it))}, since ${clock(onIt.at)}`)),
+            open && last && h('p', { class: 'muted by' }, face([last.who]), `Last done ${whenWithin(last.at, now)}${lastBy}`),
+            onIt && h('p', { class: 'strong by' }, face([onIt.who]), `${capital(onItWords(all, it))}, since ${clock(onIt.at)}`)),
           (task.steps.length > 0 || task.how.trim()) && h('section', { class: 'card how-to', key: 'how' }, h('h2', { class: 'accent' }, 'How to do it'), task.steps.length > 0 && h('div', null, task.steps.map(step)), task.how.trim() && howText(task.how)),
           open && may && (asking === 'later' ? later(it, now) : asking === 'back' ? someoneElse(it) : asking === 'who' ? whoDid(all, it, now)
             : h('div', { class: 'row either', key: 'more' }, pill('Not now', askFor('later')), all.isShared && it.people !== null && pill('Can someone else?', askFor('back')), pill(all.isShared ? 'Done earlier, or by someone else' : 'Done earlier', askFor('who')))),

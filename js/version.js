@@ -1,2 +1,2 @@
 /** What people see under About. The same as the Android app's, in version.xcconfig. */
-export const version = '1.2.15';
+export const version = '1.2.16';

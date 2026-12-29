@@ -2,8 +2,10 @@
 import { h } from './dom.js';
 import { pill } from './bits.js';
 import { app, ask, openSheet } from './shell.js';
+import { badges, marks } from './marks.js';
 import { dueCard, under } from './medicines.js';
 import { book, change, isLooking, lingering, lookingLine, take } from './medicinetaking.js';
+import { chooseLook } from './medicinelook.js';
 import { openMedicineEditor } from './medicineeditor.js';
 import { openTick, whenTaken } from './medicinetick.js';
 import { folds, grid, heading, howMuch, nice, notice, quiet, top, typedList } from './medicineparts.js';
@@ -43,12 +45,13 @@ export function openMedicine(id) {
     const to = latest(from, earliest(latest(isNeeded ? today : addDays(today, ahead), first), last));
     const list = tickDays(medicine, doses, from, to, now);
     if (list.every((it) => !it.ticks.length)) return null;
-    return h('section', { class: 'stack', key: 'days' }, heading('Day by day'), from > first && pill('Earlier', () => { back += 14; sheet.draw(); }, { quiet: true }), grid(list, now, (tick) => openTick(id, tick.at)),
+    return h('section', { class: 'stack', key: 'days' }, heading('Day by day', book().looks.get(id)), from > first && pill('Earlier', () => { back += 14; sheet.draw(); }, { quiet: true }), grid(list, now, (tick) => openTick(id, tick.at)),
       !isNeeded && (last === null || to < last) && pill('Later', () => { ahead += 14; sheet.draw(); }, { quiet: true }), quiet('Tap a box to tick it, to move it, or to take back what was logged.'));
   }
 
-  const logged = (doses) => [...doses.slice(0, MOST_LOGGED).map((it) => quiet(`${dayAndTime(it.at)}: ${it.taken ? 'taken' : 'skipped'}${book().name(it.by) ? `, logged by ${book().name(it.by)}` : ''}`, it.id)), doses.length > MOST_LOGGED && quiet(`and ${doses.length - MOST_LOGGED} before that`)];
-  const remove = ({ name }) => ask(`Delete ${name}?`, 'It goes from every phone, with everything that was logged for it. If it is only over, stop it instead.', 'Delete', async () => { if (await change(book().delete(id), `Deleted: ${name}`)) sheet.close(); }, { danger: true });
+  const line = (words, key, person) => h('p', { class: 'muted small by', key }, badges(marks(app.log), [person]), words);
+  const logged = (doses) => [...doses.slice(0, MOST_LOGGED).map((it) => line(`${dayAndTime(it.at)}: ${it.taken ? 'taken' : 'skipped'}${book().name(it.by) ? `, logged by ${book().name(it.by)}` : ''}`, it.id, it.by)), doses.length > MOST_LOGGED && quiet(`and ${doses.length - MOST_LOGGED} before that`)];
+  const remove = ({ name }) => ask(`Delete ${name}?`, 'It goes from every phone, with everything that was logged for it. It can’t be looked up any more then. If it is only over, archive it instead.', 'Delete', async () => { if (await change(book().delete(id), `Deleted: ${name}`)) sheet.close(); }, { danger: true });
   const edit = () => openMedicineEditor({ before: book().byId(id) });
 
   const sheet = openSheet('A medicine', () => {
@@ -66,14 +69,14 @@ export function openMedicine(id) {
     const wrong = noMatch(medicine);
     const isAway = awayWords(medicine, now);
     return [
-      top(name, { onBack: () => sheet.close() }),
+      top(name, { onBack: () => sheet.close(), look: book().looks.get(id), onLook: may ? () => chooseLook(book().byId(id)) : null }),
       h('div', { class: 'body medicines' },
         medicine.strength && !it.due && h('p', { key: 'strength' }, medicine.strength),
         isUnchecked && h('section', { class: 'card', key: 'check' }, h('h2', { class: 'title' }, 'Check it against the box'), h('p', null, IS_THE_BOX), typedList(medicine, medicines, now),
           may ? h('div', { class: 'row either' }, pill('Change it', edit), pill('It matches the box', () => change(book().check(medicine), `Checked: ${name}`), { main: true })) : quiet('Someone who can change everything has to do that.')),
         toStart(book().all(now)).filter((one) => one.medicine.id === id).map((one) => startCard(one, now)),
         it.due ? dueCard(it, now, { onPage: true }) : lingering.get(id) ? dueCard(lingering.get(id), now, { onPage: true, isTaken: true }) : !isUnchecked && h('div', { class: 'stack', key: 'how-much' }, howMuch({ ...medicine, strength: '' })),
-        !isUnchecked && h('div', { class: 'medicine-lines', key: 'lines' }, h('p', null, planWords(medicine.plan)), quiet(under(it, now), 'under'), quiet(leftWords(it), 'left'), neededWords(it, now).map((words) => h('p', { key: words }, words)), isNeeded && quiet(lastTaken(it, now, book().name), 'last')),
+        !isUnchecked && h('div', { class: 'medicine-lines', key: 'lines' }, h('p', null, planWords(medicine.plan)), quiet(under(it, now), 'under'), quiet(leftWords(it), 'left'), neededWords(it, now).map((words) => h('p', { key: words }, words)), isNeeded && line(lastTaken(it, now, book().name), 'last', it.last?.by)),
         isNeeded && it.stage === 'on' && h('div', { class: 'stack', key: 'now' }, lookingLine(id), picking !== null ? whenTaken(picking, now, pick, (time) => { pick(null); take(medicine, null, time); })
           : [pill('Taken now', () => take(medicine, null), { main: true, disabled: isLooking() }), pill('Taken at another time', () => pick(now), { quiet: true })]),
         wrong && notice(nice(noMatchWords(wrong, medicine)), 'no-match'),
@@ -84,8 +87,10 @@ export function openMedicine(id) {
         days(medicine, doses, now),
         !isUnchecked && fold('What was typed', medicine.checkedAt > 1 && `Checked against the box ${atWhen(medicine.checkedAt, now)}`, () => typedList(medicine, medicines, now)),
         mine.length > 0 && fold(`What was logged (${mine.length})`, null, () => logged(mine), { key: 'logged' }),
-        may && h('div', { class: 'stack', key: 'change' }, !isUnchecked && pill('Change it', edit),
+        may && h('div', { class: 'stack', key: 'change' }, it.isArchived ? pill('Take it out of the archive', () => change(book().archive(id, false), `Back on the list: ${name}`)) : !isUnchecked && pill('Change it', edit),
           it.stage === 'stopped' ? pill('Go on with it', () => change(book().resume(id), `${name} goes on`)) : it.stage !== 'over' && [pill('Stop it', () => change(book().stop(id), `Stopped: ${name}`)), quiet(`No more reminders, and what was logged stays. The NHS says: ${DONT_STOP}`)],
+          !it.isArchived && [pill('Archive it', async () => { if (await change(book().archive(id, true), `In the archive: ${name}`)) sheet.close(); }, { icon: 'archive' }),
+            quiet(it.stage === 'over' || it.stage === 'stopped' ? 'Out of the way, with all that was logged. It can be taken out again.' : 'It is stopped, with no more reminders, and out of the way with all that was logged. It can be taken out again.')],
           pill('Delete it with all that was logged', () => remove(medicine), { quiet: true }))),
     ];
   }, { whole: true, tells: true });

@@ -4,10 +4,11 @@
  *
  * @typedef {{ name: string, strength: string, amount: string, note: string, why: string, toldBy: string, times: Object<number, string>, days: number[], each: number|null, every: number|null,
  *   needed: boolean, gap: number|null, most: number|null, startDay: string|null, after: string|null, lasts: number|null, lastDay: string|null, usedUp: boolean, count: number|null,
- *   takes: number|null, apart: Object<string, number>, notRead: string[] }} Pasted  One of them, as far as it was understood. Minutes for the hours. notRead: whole lines, word for word.
+ *   takes: number|null, apart: Object<string, number>, look: import('./medicinelooks.js').Look|null, notRead: string[] }} Pasted  One of them, as far as it was understood. Minutes for the hours. notRead: whole lines, word for word.
  */
 import { addDays, dateOf } from './format.js'
 import { LONGEST_COURSE, LONGEST_GAP, MOST_DAYS_BETWEEN, MOST_TIMES, isDate } from './medicines.js'
+import { lookNamed } from './medicinelooks.js'
 
 export const PASTE_EXAMPLE = `Examplin, 250 mg capsules
 Take: 1 capsule
@@ -15,6 +16,7 @@ When: first thing 7 am, 2 pm, evening 9 pm
 Ends: after 7 days
 Label: with food; whole with water
 Box: 21, 1 each time
+Picture: blue shield
 
 Testamol, 500 mg tablets
 Take: 2 tablets
@@ -28,10 +30,10 @@ Ends: when used up
 Box: 10, 1 each time`
 
 const BULLET = /^(?:[-*•–]|\d{1,2}[.)])\s+/
-const KEY = /^(name|take|how much|dose|when|starts?|from|ends?|until|box|label|note|apart|keep apart|for|why|told by)\s*:\s*(.*)$/i
-const NOTHING = {
+const KEY = /^(name|take|how much|dose|when|starts?|from|ends?|until|box|label|note|apart|keep apart|for|why|told by|picture)\s*:\s*(.*)$/i
+export const NOTHING = {
   name: '', strength: '', amount: '', note: '', why: '', toldBy: '', times: {}, days: [], each: null, every: null, needed: false, gap: null, most: null, startDay: null, after: null, lasts: null, lastDay: null,
-  usedUp: false, count: null, takes: null, apart: {}, notRead: [],
+  usedUp: false, count: null, takes: null, apart: {}, look: null, notRead: [],
 }
 const upper = (words) => words.replace(/^./, (it) => it.toUpperCase())
 const partsOf = (words, by) => words.split(by).map((it) => it.trim()).filter(Boolean)
@@ -66,6 +68,7 @@ const why = (_, words) => ({ why: words })
 const KEYS = {
   name: () => null, take: amount, 'how much': amount, dose: amount, label, note: label, for: why, why, 'told by': (_, words) => ({ toldBy: words }),
   when: whenever, start: starting, starts: starting, from: starting, end: ending, ends: ending, until: ending, box: inTheBox, apart: keptApart, 'keep apart': keptApart,
+  picture: (_, words) => { const look = lookNamed(words); return look && { look } },
 }
 
 const CLOCK = /^(?:([a-z][a-z -]*?)[ :]+)?(?:at )?(\d{1,2})(?:[:.](\d{2}))? ?(am|pm|a\.m\.|p\.m\.)?$/

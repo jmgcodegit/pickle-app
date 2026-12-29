@@ -3,9 +3,11 @@
 import { h } from './dom.js';
 import { icon } from './pictures.js';
 import { choices, pill } from './bits.js';
+import { lookPicture } from './lookpicture.js';
 import { app, go, openSheet, refresh, tell } from './shell.js';
 import { onThis } from './device.js';
 import { openMedicine, startCard } from './medicinepage.js';
+import { badges, endingWith, marks } from './marks.js';
 import { openMedicineEditor } from './medicineeditor.js';
 import { openPaste } from './medicinepaste.js';
 import { openTick } from './medicinetick.js';
@@ -53,14 +55,15 @@ export function dueCard(it, now, { onPage = false, isTaken = false } = {}) {
   const { medicine, due } = it;
   const { id, name } = medicine;
   const inside = [!onPage && h('b', { class: 'line title' }, name), h('span', { class: 'is-due line' }, [due.part, dueWords(due, now)].filter(Boolean).join('. ')), howMuch(medicine)];
-  return h('section', { class: 'card medicine-card', key: `due ${id}`, 'aria-label': isTaken ? `${name}, taken` : `${name}, due`, 'data-lingers': isTaken }, onPage ? h('div', { class: 'medicine' }, h('span', null, inside)) : h('button', { class: 'medicine', onclick: () => openMedicine(id) }, h('span', null, inside)), lookingLine(id),
-    isTaken ? h('div', { class: 'is-taken', 'data-tick': `due ${id}` }, icon('circle-check', 'accent'), 'Taken') : h('div', { class: 'row either' }, pill('Skip', () => skip(medicine, due), { disabled: isLooking(), label: `Skip ${name}` }), pill('Taken', () => take(medicine, due), { main: true, disabled: isLooking(), label: `${name} is taken` })));
+  const about = [!onPage && lookPicture(book().looks.get(id)), h('span', null, inside)];
+  return h('section', { class: 'card medicine-card', key: `due ${id}`, 'aria-label': isTaken ? `${name}, taken` : `${name}, due`, 'data-lingers': isTaken }, onPage ? h('div', { class: 'medicine' }, about) : h('button', { class: 'medicine', onclick: () => openMedicine(id) }, about), lookingLine(id),
+    isTaken ? h('div', { class: 'is-taken' }, icon('circle-check', 'accent'), 'Taken') : h('div', { class: 'row either' }, pill('Skip', () => skip(medicine, due), { disabled: isLooking(), label: `Skip ${name}` }), pill('Taken', () => take(medicine, due), { main: true, disabled: isLooking(), label: `${name} is taken` })));
 }
 
 function neededCard(it, now) {
   const { medicine } = it;
   return h('section', { class: 'card medicine-card', key: `needed ${medicine.id}`, 'aria-label': `${medicine.name}, when needed` },
-    h('button', { class: 'medicine', onclick: () => openMedicine(medicine.id) }, h('span', null, h('b', { class: 'line title' }, medicine.name), howMuch(medicine), h('span', { class: 'muted small line' }, nice(lastTaken(it, now, book().name))), neededWords(it, now).map((words) => h('span', { class: 'line' }, words)))),
+    h('button', { class: 'medicine', onclick: () => openMedicine(medicine.id) }, lookPicture(book().looks.get(medicine.id)), h('span', null, h('b', { class: 'line title' }, medicine.name), howMuch(medicine), h('span', { class: 'muted small line' }, endingWith(nice(lastTaken(it, now, book().name)), badges(marks(app.log), [it.last?.by]))), neededWords(it, now).map((words) => h('span', { class: 'line' }, words)))),
     lookingLine(medicine.id), pill('Taken now', () => take(medicine, null), { disabled: isLooking(), label: `${medicine.name} is taken now` }));
 }
 
@@ -75,8 +78,8 @@ function comingDays(all, now, week, turn) {
   const row = ({ medicine, tick }) => {
     const { state, doses: done } = tick;
     const about = [tickLabel(tick), state === 'skipped' && 'skipped', state === 'open' && 'not logged', medicine.amount].filter(Boolean).join(', ');
-    return h('button', { class: 'day-row', key: `${medicine.id} ${tick.slot?.name ?? ''} ${tick.at}`, 'data-tick': done.at(-1)?.id, 'aria-label': `${medicine.name}, ${tickLabel(tick)}, ${tickSays(tick)}`, onclick: () => openTick(medicine.id, tick.at) },
-      tickPicture(tick), h('span', null, h('b', { class: done.length ? 'muted line' : 'line' }, medicine.name), h('span', { class: 'muted small line' }, about)));
+    return h('button', { class: 'day-row', key: `${medicine.id} ${tick.slot?.name ?? ''} ${tick.at}`, 'aria-label': `${medicine.name}, ${tickLabel(tick)}, ${tickSays(tick)}`, onclick: () => openTick(medicine.id, tick.at) },
+      tickPicture(tick), lookPicture(book().looks.get(medicine.id), 'small'), h('span', null, h('b', { class: done.length ? 'muted line' : 'line' }, medicine.name), h('span', { class: 'muted small line' }, about)));
   };
   return [...[...days].map(([day, them]) => h('section', { class: 'medicine-day', key: day }, heading(dayLabel(day, now, true)), them.length ? them.sort((a, b) => a.tick.at - b.tick.at || byName(a, b)).map(row) : quiet('Nothing planned'))),
     h('div', { class: 'stack', key: 'week' }, pill(week ? 'Only today and tomorrow' : 'Show the whole week', turn))];
@@ -114,11 +117,12 @@ function view() {
   const { medicines, doses, unreadable, whose } = read;
   const all = [...standings(now)].sort(byName);
   const at = (...stages) => all.filter((it) => stages.includes(it.stage));
-  const row = (it, words) => wayTo(it.medicine.name, words, () => openMedicine(it.medicine.id), it.medicine.id);
+  const row = (it, words) => wayTo(it.medicine.name, words, () => openMedicine(it.medicine.id), it.medicine.id, book().looks.get(it.medicine.id));
   const part = (name, them, show) => them.length > 0 && h('section', { class: 'medicine-group', key: name }, heading(name), them.map(show));
   const missed = all.flatMap((it) => { const words = missedWords(it.missed, now); return words ? [`${it.medicine.name}: ${small(words)}`] : []; });
   const isPlural = unreadable > 1;
-  const over = at('over', 'stopped');
+  const over = at('over', 'stopped').filter((it) => !it.isArchived);
+  const away = all.filter((it) => it.isArchived);
   const isAway = at('on').map((it) => awayWords(it.medicine, now)).find(Boolean);
   return h('div', { class: 'standing-page' },
     h('h1', { class: 'large-title' }, medicinesTitle()),
@@ -127,7 +131,7 @@ function view() {
       isEmpty ? [h('p', null, 'Write down what is on each box: what it is called, how much to take and when. Then everyone who can see this sees when the next one is due, and can tick it off.'), mayChange && whose !== null && wayTo('Whose medicines', whose.trim() || 'Nobody has said', () => openWhose()), quiet(ABOUT_MEDICINES)] : [
         !isRemindingOfMedicines() && all.some((it) => it.due || it.next) && h('section', { class: 'card', key: 'no-reminders' }, h('p', null, onThis('This phone doesn’t remind of medicines.')), pill(onThis('Remind me on this phone'), openMedicineReminders)),
         toStart(all).map((it) => startCard(it, now)),
-        all.filter((it) => it.twice).map((it) => h('section', { class: 'card', key: `twice ${it.medicine.id}` }, h('p', null, `${it.medicine.name}: ${nice(twiceWords(it.twice, now, book().name))}`), pill('Look at it', () => openMedicine(it.medicine.id)))),
+        all.filter((it) => it.twice && !it.isArchived).map((it) => h('section', { class: 'card', key: `twice ${it.medicine.id}` }, h('p', null, `${it.medicine.name}: ${nice(twiceWords(it.twice, now, book().name))}`), pill('Look at it', () => openMedicine(it.medicine.id)))),
         isAway && notice(nice(isAway), 'away'),
         part('Due', [...all.filter((it) => it.due), ...lingering.all.filter((was) => all.some((it) => it.medicine.id === was.medicine.id && !it.due))].sort((a, b) => a.due.at - b.due.at), (it) => dueCard(it, now, { isTaken: !all.includes(it) })),
         part('To check against the box', at('unchecked'), (it) => row(it, 'Nobody is reminded of it until that is done')),
@@ -137,7 +141,7 @@ function view() {
         tooNear(medicines, doses, now).slice(0, 3).map((it) => quiet(tooNearWords(it, now), tooNearWords(it, now))),
         part('All of them', at('on', 'to_come', 'waiting'), (it) => row(it, [planWords(it.medicine.plan), under(it, now)].filter(Boolean).join('. '))),
         over.length > 0 && fold(`Finished (${over.length})`, null, () => over.map((it) => row(it, nice(lastTaken(it, now, book().name)))), { key: 'finished' }),
-        h('div', { key: 'ways' }, wayTo(onThis('Reminders on this phone'), isRemindingOfMedicines() ? 'On' : 'Off', openMedicineReminders), wayTo('More', 'Signs that can’t wait, whom to ask, and sharing the list', openMore), mayChange && wayTo('Whose medicines', whose?.trim() || 'Nobody has said', () => openWhose())),
+        h('div', { key: 'ways' }, away.length > 0 && wayTo('Archive', `${away.length === 1 ? '1 medicine' : `${away.length} medicines`}, with all that was logged`, openArchive), wayTo(onThis('Reminders on this phone'), isRemindingOfMedicines() ? 'On' : 'Off', openMedicineReminders), wayTo('More', 'Signs that can’t wait, whom to ask, and sharing the list', openMore), mayChange && wayTo('Whose medicines', whose?.trim() || 'Nobody has said', () => openWhose())),
         quiet(ABOUT_MEDICINES),
       ]),
     mayChange && h('div', { class: 'foot page-foot' }, h('div', { class: 'row either' }, pill('Paste a list', asking(openPaste), { icon: 'clipboard-paste' }), pill('Add one', asking(() => openMedicineEditor()), { icon: 'plus', main: isEmpty }))));
@@ -159,6 +163,17 @@ function openWhose(then = null) {
 }
 
 /** What can't wait stands first. It has numbers to call, which have to be legible in Ember too. */
+/** Those that were put away, the latest first. */
+function openArchive() {
+  const sheet = openSheet('Archive', () => {
+    const now = Date.now();
+    const away = app.log.privately.within === 'OUT' ? [] : standings(now).filter((it) => it.isArchived).sort((a, b) => b.medicine.archived - a.medicine.archived);
+    return [top('Archive', { onBack: () => sheet.close() }), h('div', { class: 'body medicines' },
+      quiet(away.length ? 'They are stopped, and nothing reminds of them. A tap shows what was logged, and takes one out again.' : 'Nothing is in the archive.', 'about'),
+      away.map((it) => wayTo([it.medicine.name, it.medicine.strength].filter(Boolean).join(', '), nice(lastTaken(it, now, book().name)), () => openMedicine(it.medicine.id), it.medicine.id, book().looks.get(it.medicine.id))))];
+  }, { whole: true, tells: true });
+}
+
 function openMore() {
   const pages = [...new Map([...medicineSources, breastfeedingPage].map((it) => [it.url, it])).values()];
   async function share() {
@@ -186,13 +201,15 @@ function lineWords(now) {
   const all = standings(now);
   const line = medicineLine(all, now);
   const [start] = toStart(all);
-  return line?.isDue ? line.text : start ? nice(startWords(start)) : null;
+  return line?.isDue ? { words: line.text, id: line.medicine } : start ? { words: nice(startWords(start)), id: start.medicine.id } : null;
 }
 /** One line on the first screen, on phones that are in. */
 export function medicinesLine(now) {
-  const words = lineWords(now);
-  return words && h('button', { class: 'next-pump next-medicine due-now', key: 'next-medicine', onclick: () => go('medicines') }, icon('pill', 'medicine'), h('span', null, words), icon('chevron-right', 'muted', 'small'));
+  const line = lineWords(now);
+  return line && h('button', { class: 'next-pump next-medicine due-now', key: 'next-medicine', onclick: () => go('medicines') }, lookPicture(book().looks.get(line.id), 'small'), h('span', null, line.words), icon('chevron-right', 'muted', 'small'));
 }
+/** Also for whoever has no line about it. */
+export const medicineIsDue = (now) => hasMedicines() && Boolean(medicineLine(standings(now), now)?.isDue);
 /** For its row in the settings. */
 export const medicinesInBrief = () => (hasMedicines() ? onThis(`${medicinesTitle()}: what is due when, and reminders on this phone`) : 'What is due when, for Mum or anyone else.');
 

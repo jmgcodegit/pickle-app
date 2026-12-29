@@ -3,8 +3,8 @@
 import { h } from './dom.js';
 import { pill } from './bits.js';
 import { app, openSheet, refresh, tell } from './shell.js';
-import { nice } from './medicineparts.js';
-import { ALL_TAKEN, celebrate, here } from './celebrate.js';
+import { nice, tickKey } from './medicineparts.js';
+import { ALL_TAKEN, celebrate, drop, fill, here } from './celebrate.js';
 import { Lingering } from './linger.js';
 import { NotSaved } from '../log.js';
 import { MedicineBook } from '../medicinebook.js';
@@ -54,11 +54,12 @@ async function log(medicine, slot, at, spot) {
   const due = book().all().filter((it) => it.due);
   const was = due.find((it) => it.medicine.id === id);
   if (was) lingering.keep(id, was);
+  // Its box among the days fills as well.
+  fill(tickKey({ medicine: id, at }));
   const work = book().log(id, slot, true, at);
-  if (!(await change(work, `${name}: taken ${atWhen(at, Date.now())}`))) return void lingering.drop(id);
+  if (!(await change(work, `${name}: taken ${atWhen(at, Date.now())}`))) { drop(tickKey({ medicine: id, at })); return void lingering.drop(id); }
   lingering.begin();
-  // Where it shows: in its card, or in its box among the days.
-  celebrate(spot, { ticks: [`due ${id}`, `${(await work)[0].id}`], all: due.length > 0 && !book().all().some((it) => it.due) ? ALL_TAKEN : null });
+  celebrate(spot, due.length > 0 && !book().all().some((it) => it.due) ? ALL_TAKEN : null);
 }
 
 function question(medicine, slot, at, { words, already }) {

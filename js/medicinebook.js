@@ -4,8 +4,9 @@
  * sets out to. As in the Android app (medicines/MedicineBook.kt).
  */
 import { MEDICINE, TAKEN, WHOSE, asks, doseFrom, doseJson, medicineFrom, medicineJson, standing } from './medicines.js'
-import { asksApart, begun, goingOn, move } from './medicinetimes.js'
+import { archived, asksApart, begun, goingOn, move } from './medicinetimes.js'
 import { apartWords, askWords } from './medicinewords.js'
+import { looksOf } from './medicinelooks.js'
 import { helpers, samePerson } from './rights.js'
 
 /** @typedef {import('./medicines.js').Medicine} Medicine @typedef {import('./medicines.js').Dose} Dose @typedef {import('./medicines.js').Slot} Slot @typedef {import('./medicines.js').Standing} Standing */
@@ -13,7 +14,7 @@ import { helpers, samePerson } from './rights.js'
 const pick = (it, fields) => JSON.stringify(fields.map((field) => it[field]))
 /** When it is taken is one thing: half of it from one phone and half from another would be a rhythm nobody typed. */
 const TIMES = ['plan', 'from', 'until', 'since', 'zone', 'moved', 'earlier', 'after', 'lasts']
-const OTHERS = ['name', 'strength', 'amount', 'why', 'toldBy', 'note', 'box', 'apart', 'checkedAt', 'checkedBy', 'stopped']
+const OTHERS = ['name', 'strength', 'amount', 'why', 'toldBy', 'note', 'box', 'apart', 'checkedAt', 'checkedBy', 'stopped', 'archived', 'look']
 /** Whether both say the same about what is on the box. */
 export const sameBox = (/** @type {Medicine} */ a, /** @type {Medicine} */ b) => { const typed = ['name', 'strength', 'amount', 'note', 'plan', 'from', 'until', 'after', 'box', 'apart']; return pick(a, typed) === pick(b, typed) }
 
@@ -62,6 +63,8 @@ export class MedicineBook {
 
   /** @returns {Standing[]} */
   all(now = this.#clock()) { const { medicines, doses } = this.read; return medicines.map((it) => standing(it, doses, now)) }
+  /** The picture of each, by its id: they are read in the order in which they were added. */
+  get looks() { return (this.read.looks ??= looksOf(this.read.medicines)) }
   /** @returns {Medicine|null} */
   byId(id) { return this.read.medicines.find((it) => it.id === id) ?? null }
 
@@ -102,9 +105,13 @@ export class MedicineBook {
   }
   /** Somebody held [seen] against the box. Null if it isn't that any more. */
   check(/** @type {Medicine} */ seen) { return this.#change(seen.id, (it) => (sameBox(it, seen) ? { ...it, checkedAt: this.#clock(), checkedBy: this.#me } : null)) }
+  /** Its picture. That it was held against the box stays. */
+  look(id, /** @type {import('./medicinelooks.js').Look} */ look) { return this.#change(id, (it) => ({ ...it, look })) }
   /** From now on, or going on with it. What was logged stays. */
   stop(id) { return this.#change(id, (it) => ({ ...it, stopped: this.#clock() })) }
   resume(id) { return this.#change(id, (it) => goingOn(it, this.#clock())) }
+  /** Out of the way with all that was logged, or back among the finished ones. */
+  archive(id, /** @type {boolean} */ away) { return this.#change(id, (it) => archived(it, away, standing(it, this.read.doses, this.#clock()).stage === 'over', this.#clock())) }
   /** One that waited for another. */
   begin(id) { return this.#change(id, (it) => (it.after === null ? null : begun(it, this.#clock()))) }
   /** Null if it can't be: move() in js/medicinetimes.js says why. */

@@ -1,6 +1,6 @@
 /** Building the page from plain objects. Text always goes in as text: nothing here, or anywhere else in the app, reads HTML. */
 const SVG = 'http://www.w3.org/2000/svg';
-const SHAPES = new Set(['svg', 'path', 'g', 'rect', 'line', 'circle', 'text']);
+const SHAPES = new Set(['svg', 'path', 'g', 'rect', 'line', 'circle', 'text', 'symbol', 'use']);
 
 /** h('button', { class: 'pill', onclick: save, key: 'a' }, 'Save') */
 export function h(tag, props, ...children) {

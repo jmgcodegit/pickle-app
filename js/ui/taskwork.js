@@ -3,7 +3,7 @@ import { app, done, refresh, tell, trying } from './shell.js';
 import { capital, clock, dateOf, shortDay } from '../domain.js';
 import { listed } from '../people.js';
 import { TaskBook } from '../taskbook.js';
-import { ALL_DONE, celebrate, here } from './celebrate.js';
+import { ALL_DONE, celebrate, drop, fill, here } from './celebrate.js';
 import { Lingering } from './linger.js';
 import { isAnyDue } from './medicines.js';
 import { againWords, dayOf, momentOn, placeOf, taskNow, turnWords } from '../tasks.js';
@@ -49,12 +49,13 @@ export function finish(it, who = null, at = null) {
   const spot = here();
   const hadMine = who === null && countMine(board(), Date.now()) > 0;
   lingering.keep(id, it);
+  if (!spot) fill(id);
   const work = doTask(`Done: ${it.task.title}`, () => book().done(id, it.turn.key, who, at), quicker(id));
   work.then((isDone) => {
-    if (!isDone) return lingering.drop(id);
+    if (!isDone) { drop(id); return lingering.drop(id); }
     lingering.begin();
     const [all, now] = [board(), Date.now()];
-    celebrate(spot, { ticks: [id], all: hadMine && !countMine(all, now) && !all.list(now).some(isPutOff(all, now)) && !isAnyDue(now) ? ALL_DONE : null });
+    celebrate(spot, hadMine && !countMine(all, now) && !all.list(now).some(isPutOff(all, now)) && !isAnyDue(now) ? ALL_DONE : null);
   });
   return work;
 }
@@ -62,7 +63,7 @@ export const goOn = (it) => doTask(null, () => book().onIt(it.task.id, it.turn.k
 export const letGo = (it) => trying(async () => { await book().notOnIt(it.task.id); refresh(); });
 export const notNow = (it, until) => doTask(`Not now: ${it.task.title}`, () => book().later(it.task.id, it.turn.key, until), quicker(it.task.id));
 export const handBack = (it, words) => doTask('It’s for anyone now', () => book().back(it.task.id, it.turn.key, words), quicker(it.task.id));
-export const tick = (it, step, on) => trying(async () => { await book().tick(it.task.id, step, on); refresh(); });
+export const tick = (it, step, on) => trying(async () => { if (on) fill(step); await book().tick(it.task.id, step, on); refresh(); });
 export const comment = (it, words) => doTask(null, () => book().say(it.task.id, words));
 export const removeTask = (task) => doTask(`Deleted: ${task.title}`, () => book().delete(task.id));
 /** [isShaky]: the very circle that was tapped to finish it. */

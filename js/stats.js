@@ -85,6 +85,9 @@ export function records(entries, now) {
     else sleeps.push(next)
   }
 
+  /** The longest that is over, the first of them if there are two. */
+  const longestSleep = sleeps.filter((it) => it.finished).reduce((most, it) => (!most || it.end - it.start > most.end - most.start ? it : most), null)
+
   const meanGap = (list, moments) => {
     const lengths = within(list, moments, (it) => it.at).map((it) => it.length)
     const likely = lengths.filter((it) => it <= LONGEST_GAP)
@@ -178,7 +181,7 @@ export function records(entries, now) {
   /** One whole day. @param {string} date @returns {Bar} */
   const day = (date) => bar(date, date)
 
-  return { first, stretch, averages, bars, day, gapsIn, longest }
+  return { first, stretch, averages, bars, day, gapsIn, longest, longestSleep }
 }
 
 // ---- In words ----

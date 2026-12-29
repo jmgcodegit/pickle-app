@@ -1,12 +1,10 @@
 /* Medicines: the list, one of them with its days, typing one in and holding it against its box. */
-:root { --medicine: #a3b48c; } :root[data-colours='day'] { --medicine: #58692f; } :root[data-colours='ember'] { --medicine: #8d6a3f; }
-.icon.medicine { color: var(--medicine); }
 /* Where the two answers were, for the moment before it goes. */
 .is-taken { min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--accent); font-weight: 600; } .is-taken .icon { width: 1.65rem; height: 1.65rem; }
 .is-due { color: var(--accent); font-weight: 600; } .next-medicine.due-now > span { font-weight: 600; }
 .body.medicines { gap: 14px; } .body.medicines > * { flex: none; } .body.medicines ~ .foot .row.either > * { flex-basis: 7.4rem; } .medicines .card { gap: 12px; padding: 16px 18px; } .medicines > .stack, .medicines .medicine-fold > .stack { gap: 12px; }
 .medicine-heading { color: var(--accent); font-size: 1rem; font-weight: 600; padding-top: 6px; }
-.medicine { display: block; width: 100%; min-height: 48px; text-align: left; border-radius: 12px; } .medicine > span { display: flex; flex-direction: column; gap: 5px; overflow-wrap: anywhere; }
+.medicine { display: flex; gap: 14px; align-items: flex-start; width: 100%; min-height: 48px; text-align: left; border-radius: 12px; } .medicine > :is(p, h2) { flex: 1; min-width: 0; align-self: center; overflow-wrap: anywhere; } .medicine > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; overflow-wrap: anywhere; }
 .how-much { display: block; } .from-label { color: var(--accent); }
 .medicine-group, .medicine-day, .medicine-fold { display: flex; flex-direction: column; } .medicine-group { gap: 8px; } .medicine-group > .setting-row { margin-block: -4px; }
 .medicine-lines { display: flex; flex-direction: column; gap: 5px; }
@@ -15,6 +13,27 @@
 .medicines .facts dd { overflow-wrap: anywhere; } .check .facts dd { font-size: 1.176rem; line-height: 1.35; font-weight: 600; } .check .facts { gap: 14px; }
 .day-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 6px 0; text-align: left; border-radius: 14px; } .day-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .icon.tick-picture { width: 1.55rem; height: 1.55rem; flex: none; }
+
+/* A picture for each, on a tile of its own colour. The three are its own, a darker and a paler one. In Ember they are embers of it: nothing may shine there. */
+.in-rose { --look: #e08a98; --dark: #b8606f; --pale: #f7ccd3; } .in-red { --look: #d9605a; --dark: #a93f3b; --pale: #f3b5b0; } .in-orange { --look: #ee9a4d; --dark: #c37226; --pale: #fbd9b4; } .in-yellow { --look: #ecc85a; --dark: #bd9730; --pale: #faecba; }
+.in-green { --look: #86bd7a; --dark: #5b9150; --pale: #cfe8c8; } .in-teal { --look: #62b8b0; --dark: #3b8c85; --pale: #bfe5e1; } .in-blue { --look: #74a5dc; --dark: #4a7ab2; --pale: #c8def6; } .in-purple { --look: #ab8fdb; --dark: #7f63b1; --pale: #ddd0f4; }
+.in-brown { --look: #b58a68; --dark: #875f42; --pale: #e2cbb8; } .in-white { --look: #ece6e8; --dark: #b5aab0; --pale: #fff; }
+.look { --size: min(2.6rem, 54px); flex: none; width: var(--size); height: var(--size); padding: calc(var(--size) * .14); border-radius: calc(var(--size) * .28); background: color-mix(in srgb, var(--look) 20%, transparent); }
+:root[data-colours='day'] .look.in-white { background: color-mix(in srgb, var(--dark) 55%, transparent); }
+.look.small { --size: min(1.95rem, 40px); } .look.large { --size: min(4.6rem, 92px); }
+.look .fill { fill: var(--ink); } .look .line { fill: none; stroke: var(--ink); stroke-linejoin: round; } .ink-c { --ink: var(--look); } .ink-d { --ink: var(--dark); } .ink-l { --ink: var(--pale); }
+.ink-ffffff { --ink: #fff; } .ink-e8eef2 { --ink: #e8eef2; } .ink-d6d0d8 { --ink: #d6d0d8; } .ink-b9b2bb { --ink: #b9b2bb; } .ink-7a9a5c { --ink: #7a9a5c; } .ink-8fb56e { --ink: #8fb56e; } .ink-2b2530 { --ink: #2b2530; }
+:root[data-colours='ember'] { --ember: #5a3022; } :root[data-colours='ember'] .look .fill { fill: color-mix(in srgb, var(--ink) 40%, var(--ember)); } :root[data-colours='ember'] .look .line { stroke: color-mix(in srgb, var(--ink) 40%, var(--ember)); }
+:root[data-colours='ember'] .look { background: color-mix(in srgb, color-mix(in srgb, var(--look) 40%, var(--ember)) 26%, transparent); } :root[data-colours='ember'] .look-colour { background: color-mix(in srgb, var(--look) 40%, var(--ember)); border-color: transparent; }
+.look-button { flex: none; display: grid; place-items: center; min-width: 56px; min-height: 56px; margin-right: 6px; border-radius: 16px; } .top-row > .look { margin-inline: 4px 8px; }
+/* Large letters on a small phone: a long name goes under the picture rather than being broken. */
+.medicine, .top-row:has(> :is(.look, .look-button)) { flex-wrap: wrap; } .medicine > :is(span, p, h2), .top-row > :is(.look, .look-button) ~ h1 { flex: 1 1 min-content; overflow-wrap: break-word; }
+.medicine-heading:has(> .look) { display: flex; align-items: center; gap: 10px; }
+.look-now { display: flex; align-items: center; gap: 16px; } .look-now > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.look-colours, .look-pictures { display: grid; gap: 8px; grid-template-columns: repeat(5, minmax(0, 1fr)); } .look-pictures { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+.look-choice { min-height: 56px; padding: 6px; display: grid; place-items: center; border-radius: 18px; border: 3px solid transparent; } .look-choice[aria-checked='true'] { border-color: var(--accent); background: var(--high); }
+.look-choice .look { --size: 52px; } .look-colour { width: 36px; height: 36px; border-radius: 50%; background: var(--look); border: 1px solid var(--dark); }
+[data-room] .look-colours { grid-template-columns: repeat(10, minmax(0, 1fr)); }
 
 /* The paper list. The same time stays in the same place, though a day has fewer of them. */
 .tick-grid { display: flex; flex-direction: column; gap: 6px; container-type: inline-size; --most: 1; } .tick-grid.of-2 { --most: 2; } .tick-grid.of-3 { --most: 3; } .tick-grid.of-4 { --most: 4; }

@@ -20,6 +20,7 @@ import { listenForPumping } from './ui/pump.js';
 import { listenForMedicines, medicines } from './ui/medicines.js';
 import { keepMedicineReminders } from './ui/medicineremind.js';
 import { listenForTasks, tasks } from './ui/tasks.js';
+import { listenForChapter } from './ui/chapter.js';
 import { TALL } from './ui/grid.js';
 
 const query = new URLSearchParams(location.search);
@@ -72,6 +73,7 @@ async function open() {
     listenForPumping(() => !busy());
     listenForMedicines(() => !busy());
     listenForTasks(() => !busy());
+    listenForChapter(isNew);
   };
   log.addEventListener('change', () => { refresh(); if (started) lookAtNames(busy); });
   if (!app.pretending) { keepReminders(log); keepMedicineReminders(log); }

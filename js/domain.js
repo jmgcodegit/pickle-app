@@ -51,7 +51,6 @@
  * @typedef {{ moveTo?: number|null, start?: number|null, end?: number|null }} TimeEdit  First the whole entry moves, then either end.
  * @typedef {{ countFromStart?: boolean, gapMinutes?: number }} FeedSettings  As on Android, from the start of a feed and 180 minutes unless said otherwise.
  */
-import { markLetters } from './people.js'
 import {
   AHEAD, DAY, HOUR, MINUTE, MILKS, SIDES, addDays, babyAndAge, capital, clock, dateOf, dayName, detail, duration, earlyDay, elapsed, feedingTime, isAhead,
   isFeed, isPaused, isRunning, isSpan, label, lastSide, ml, momentOf, nappyName, noteHeading, otherSide, timeOf,
@@ -972,7 +971,7 @@ export function answer(question, entries, now) {
 /**
  * The small mark beside what each parent added. Empty while there is only one to tell apart.
  * @param {Iterable<{ id: string, name: string, updatedAt?: number }>} people @param {string} me @param {boolean} [sharing]
- * @returns {Map<string, { name: string, letters: string, tint: number, isMe: boolean }>} by id, as in entry.addedBy; tint is 0, 1, ...
+ * @returns {Map<string, { name: string, tint: number, isMe: boolean }>} by id, as in entry.addedBy; tint is 0, 1, ...
  */
 export function marksOf(people, me, sharing = true) {
   const groups = new Map()
@@ -983,10 +982,9 @@ export function marksOf(people, me, sharing = true) {
   }
   const marks = new Map()
   if (!sharing && groups.size < 2) return marks
-  const names = [...groups.values()].map((group) => group.reduce((a, b) => (b.updatedAt ?? 0) > (a.updatedAt ?? 0) ? b : a).name.trim())
-  const letters = markLetters(names);
+  const names = [...groups.values()].map((group) => group.reduce((a, b) => (b.updatedAt ?? 0) > (a.updatedAt ?? 0) ? b : a).name.trim());
   [...groups.values()].forEach((group, tint) => {
-    const mark = { name: names[tint], letters: letters[tint], tint, isMe: group.some((p) => p.id === me) }
+    const mark = { name: names[tint], tint, isMe: group.some((p) => p.id === me) }
     for (const p of group) marks.set(p.id, mark)
   })
   return marks

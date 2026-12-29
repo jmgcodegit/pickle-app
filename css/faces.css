@@ -1,0 +1,24 @@
+/* The little animals that stand for people (js/ui/face.js), and choosing one. */
+.animals { position: absolute; width: 0; height: 0; overflow: hidden; }
+.face { flex: none; display: block; border-radius: 50%; overflow: hidden; }
+/* Some grounds are nearly as pale as the page. */
+[data-colours='day'] .face { box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 26%, transparent); }
+.mark { display: inline-block; width: 1.41rem; height: 1.41rem; vertical-align: middle; }
+.entry .mark { margin-top: 2px; } .mark.large { width: 2.35rem; height: 2.35rem; }
+.marks { flex: none; display: inline-flex; vertical-align: middle; } .marks > .mark + .mark { margin-left: -5px; }
+.keep > .mark { width: 1.15rem; height: 1.15rem; } .block .mark { width: min(1.15rem, 22px); height: min(1.15rem, 22px); }
+.about .by { padding-block: 2px; }
+.by { display: flex; align-items: flex-start; gap: 8px; } .by > .marks { padding-top: .02rem; }
+.choice .marks .mark { width: 1.55rem; height: 1.55rem; }
+.task > .marks { align-self: center; padding: 0 4px; }
+.keep > .marks { margin-left: 6px; }
+
+.choose-face { gap: 22px; } .chosen-face { display: flex; align-items: center; gap: 18px; } .chosen-face > div { flex: 1; min-width: 0; overflow-wrap: anywhere; } .chosen-face > .face { width: 88px; height: 88px; }
+.animals-of { display: flex; flex-direction: column; gap: 8px; }
+.choose-animal { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(5.4rem, 84px), 1fr)); gap: 6px 2px; margin-inline: -8px; }
+.animal { min-width: 0; padding: 10px 4px 8px; border-radius: 20px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; font-size: .882rem; line-height: 1.25; overflow-wrap: anywhere; }
+.animal .face { width: 64px; height: 64px; margin-bottom: 4px; }
+.animal[aria-checked='true'] { background: var(--high); font-weight: 600; } .animal[aria-checked='true'] .face, .choose-colour [aria-checked='true'] .face { box-shadow: 0 0 0 3px var(--background), 0 0 0 6px var(--accent); }
+.choose-colour { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); justify-items: center; gap: 6px 0; margin-inline: -8px; }
+.choose-colour .round { width: 56px; height: 56px; } .choose-colour .round > * { grid-area: 1 / 1; } .choose-colour .face { width: 42px; height: 42px; } .choose-colour .icon { color: #2a2430; stroke-width: 3; } [data-colours='ember'] .choose-colour .icon { color: var(--text); }
+[data-room] .choose-animal { grid-template-columns: repeat(auto-fill, minmax(max(6.4rem, 100px), 1fr)); }

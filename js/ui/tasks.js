@@ -2,7 +2,9 @@
 import { h } from './dom.js';
 import { icon } from './pictures.js';
 import { foldRow, pill } from './bits.js';
+import { tickCircle } from './celebrate.js';
 import { app, go, openSheet, refresh, trying } from './shell.js';
+import { badges, marks } from './marks.js';
 import { taskReminder } from './remind.js';
 import { taskEditor } from './taskeditor.js';
 import { taskPage } from './taskpage.js';
@@ -17,12 +19,10 @@ export const TASKS = 'To do';
 /** At the top of each page that lies on the list. */
 const topRow = (title, onBack) => h('div', { class: 'top-row', key: 'top' }, h('button', { class: 'round', 'aria-label': 'Back', onclick: onBack }, icon('chevron-left', 'muted')), h('h1', { class: 'large-title' }, title));
 
-const round = (done) => icon(done ? 'circle-check' : 'circle', done ? 'accent' : 'muted');
-
 /** The circle finishes it, and the words open it. */
-const row = (title, below, { done = false, may, onTick, onOpen, key, lingers = false }) => h('div', { class: done ? 'task was-done' : 'task', key, 'data-lingers': lingers },
-  h('button', { class: 'round', role: 'checkbox', 'data-tick': done && key, 'aria-checked': String(done), 'aria-label': `Done: ${title}`, disabled: !may, onclick: onTick }, round(done)),
-  h('button', { class: 'words', onclick: onOpen }, h('b', null, title), below && h('span', { class: 'muted small line' }, below)));
+const row = (title, below, { done = false, may, onTick, onOpen, key, lingers = false, by = null }) => h('div', { class: done ? 'task was-done' : 'task', key, 'data-lingers': lingers },
+  h('button', { class: 'round', role: 'checkbox', 'aria-checked': String(done), 'aria-label': `Done: ${title}`, disabled: !may, onclick: onTick }, tickCircle(done, key)),
+  h('button', { class: 'words', onclick: onOpen }, h('b', null, title), below && h('span', { class: 'muted small line' }, below)), by);
 
 const plainRow = (title, picture, onclick, key = title) => h('button', { class: 'setting-row', onclick, key }, icon(picture, 'muted'), h('span', null, title), icon('chevron-right', 'muted', 'small'));
 
@@ -62,6 +62,7 @@ const fold = (name, count, inside) => h('section', { class: 'tasks-fold', key: n
 
 function list(all, now) {
   const everything = all.list(now);
+  const who = marks(app.log);
   const by = Map.groupBy(everything.toSorted(inOrder), (it) => placeOf(it, all.me, now));
   const at = (place) => by.get(place) ?? [];
   // Just ticked off here, and still in their place for a moment. Taken back meanwhile, they are what they were.
@@ -72,13 +73,15 @@ function list(all, now) {
   const latest = (id) => everything.find((it) => it.task.id === id)?.last;
   const stillThere = (place, about) => staying.filter((it) => placeOf(it, all.me, now) === place).map((it) => [it, () => row(it.task.title, about(it), {
     key: it.task.id, done: true, lingers: true, may: true, onTick: () => { const last = latest(it.task.id); if (last && all.rights.mayTakeBack(last)) takeBack(last, true); }, onOpen: () => openTask(it.task.id) })]);
+  /** Whoever is on it, or whom it is for. In the first part all are for whoever looks. */
+  const whose = (it, place) => badges(who, it.onIt ? [it.onIt.who] : place === 'mine' && it.people?.length === 1 ? null : it.people);
   const open = (place) => {
     const about = (it) => under(all, it, now, place === 'others' || (place === 'coming' && all.isShared));
-    return [...at(place).map((it) => [it, () => row(it.task.title, about(it), { key: it.task.id, may: all.rights.mayDo(it), onTick: () => finish(it), onOpen: () => openTask(it.task.id) })]), ...stillThere(place, about)]
+    return [...at(place).map((it) => [it, () => row(it.task.title, about(it), { key: it.task.id, by: whose(it, place), may: all.rights.mayDo(it), onTick: () => finish(it), onOpen: () => openTask(it.task.id) })]), ...stillThere(place, about)]
       .sort(([a], [b]) => inOrder(a, b)).map(([, draw]) => draw());
   };
   const finished = (them, when) => them.map((it) => row(it.task.title, [all.name(it.last.who) && capital(all.name(it.last.who)), when(it.last.at)].filter(Boolean).join(', '), {
-    key: `done ${it.task.id}`, done: true, may: all.rights.mayTakeBack(it.last), onTick: () => takeBack(it.last), onOpen: () => openTask(it.task.id) }));
+    key: `done ${it.task.id}`, done: true, by: badges(who, [it.last.who]), may: all.rights.mayTakeBack(it.last), onTick: () => takeBack(it.last), onOpen: () => openTask(it.task.id) }));
   const has = (place) => by.has(place) || staying.some((it) => placeOf(it, all.me, now) === place);
   const part = (words, place) => has(place) && h('section', { key: place }, words && heading(words), open(place));
   const fresh = everything.find((it) => it.task.id === added);

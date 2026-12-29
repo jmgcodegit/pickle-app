@@ -2,6 +2,8 @@
 import { h } from './dom.js';
 import { choices, foldRow, pill } from './bits.js';
 import { clockFields } from './clock.js';
+import { badges, marks } from './marks.js';
+import { app } from './shell.js';
 import { onThis } from './device.js';
 import { board } from './taskwork.js';
 import { capital, dayName } from '../domain.js';
@@ -65,7 +67,7 @@ export function taskEditor(begun, isNew, draw, onSave) {
     const chosen = task.people ?? [];
     return h('div', { class: 'stack', key: 'whom' }, h('h2', null, 'For'), several('For', [
       ['anyone', 'Anyone', task.people === null, () => set({ people: null })],
-      ...people.map(([ids, name]) => { const on = chosen.some((it) => ids.includes(it)); return [ids[0], name, on, () => set({ people: on ? chosen.filter((it) => !ids.includes(it)) : [...chosen, ...(name === 'Me' ? [all.id] : ids)] })]; }),
+      ...people.map(([ids, name]) => { const on = chosen.some((it) => ids.includes(it)); return [ids[0], h('span', { class: 'with-icon' }, badges(marks(app.log), ids), name), on, () => set({ people: on ? chosen.filter((it) => !ids.includes(it)) : [...chosen, ...(name === 'Me' ? [all.id] : ids)] })]; }),
       ...(all.rights.everything ? [['nobody', 'Nobody yet', task.people?.length === 0, () => set({ people: [] })]] : []),
     ]), chosen.length > 0 && [h('p', null, 'Only they see it'), choices('Only they see it', ON_OFF, task.onlyThem, (onlyThem) => set({ onlyThem })),
       quiet('And whoever can change everything. It is only hidden on the screen: what must stay unseen doesn’t belong here.')]);

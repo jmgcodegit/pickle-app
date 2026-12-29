@@ -172,12 +172,6 @@ nav .cog > .icon { color: inherit; }
 .entry .what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .badge { flex: none; width: 2.1rem; height: 2.1rem; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, currentColor 18%, transparent); }
 .badge .icon { width: 1.2rem; height: 1.2rem; }
-.mark { flex: none; display: inline-grid; place-items: center; min-width: 1.15rem; height: 1.15rem; padding: 0 4px; border-radius: 99px; font-size: .65rem; font-weight: 600; line-height: 1;
-  color: color-mix(in srgb, var(--text) 80%, transparent); vertical-align: middle; }
-.mark.t0 { background: color-mix(in srgb, var(--ear) 26%, transparent); } .mark.t1 { background: color-mix(in srgb, var(--elephant) 26%, transparent); }
-.mark.t2 { background: color-mix(in srgb, var(--wet) 26%, transparent); } .mark.t3 { background: color-mix(in srgb, var(--bottle) 26%, transparent); }
-.mark.ringed { border: 1px solid; } .mark.ringed.t0 { border-color: var(--ear); } .mark.ringed.t1 { border-color: var(--elephant); } .mark.ringed.t2 { border-color: var(--wet); } .mark.ringed.t3 { border-color: var(--bottle); }
-.entry .mark { margin-top: 4px; }
 
 .day { position: sticky; top: 0; z-index: 5; background: var(--background); padding: 10px 16px 8px; margin-inline: -16px; }
 .day .turn { display: flex; align-items: center; } .day .turn > div { flex: 1; text-align: center; }
@@ -282,7 +276,7 @@ label.labelled { display: flex; flex-direction: column; gap: 6px; } label.labell
 .block .words b { font-weight: 500; font-size: 1em; } .block .words span { color: color-mix(in srgb, var(--text) 72%, transparent); font-size: .92em; }
 .block.is-note .words b { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; } .block.is-note { align-items: flex-start; padding-top: 5px; }
 .block.roomy { flex-direction: column; align-items: flex-start; justify-content: flex-start; padding-top: 6px; gap: 2px; } .block.roomy .words { max-width: 100%; }
-.block .mark { margin-left: auto; flex: none; transform: scale(.82); transform-origin: right center; } .block.roomy .mark { position: absolute; top: 4px; right: 4px; margin: 0; transform-origin: right top; }
+.block .mark { margin-left: auto; } .block.roomy .mark { position: absolute; top: 4px; right: 4px; margin: 0; }
 .block .side { position: absolute; width: 3px; border-radius: 1.5px; background: var(--feed); } .block .side.left { left: 3px; } .block .side.right { right: 3px; }
 @container (max-width: 50px) { .block .words, .block .mark { display: none; } }
 .adding .today { margin-right: auto; }
