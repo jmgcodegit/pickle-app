@@ -1,9 +1,13 @@
 /** A made-up log, kept only until the page is closed: for a look round before installing, and for trying out the screens. The same promises as js/log.js. */
+import { PretendPrivate } from './pretendprivate.js';
+import { PretendSpace } from '../space.js';
+import { madeUpTasks } from './pretendtasks.js';
 import { DAY, HOUR, MINUTE, addDays, dateOf, entry, running } from '../domain.js';
 
 class PretendLog extends EventTarget {
   #rows = new Map();
   #waiting = 0;
+  #tasks = new PretendSpace(() => this.me.id, () => this.#tell());
   constructor(query) {
     super();
     const kind = query.get('pretend');
@@ -23,10 +27,14 @@ class PretendLog extends EventTarget {
     this.state = query.get('state') ?? 'live';
     this.#waiting = Number(query.get('waiting') ?? 0);
     this.trouble = query.get('trouble');
+    this.privately = new PretendPrivate(this, query, () => this.#tell());
     if (kind === 'first') Object.assign(this, { people: new Map(), me: { id: null, name: '' }, baby: { name: '', born: null }, state: 'off' });
     else if (kind !== 'empty') for (const it of days(Date.now(), day)) this.#rows.set(it.id, it);
+    if (query.has('tasks')) madeUpTasks(this, this.#tasks);
   }
+  space(topic) { return topic === 'private' ? this.privately : this.#tasks; }
   get entries() { return [...this.#rows.values()].sort((a, b) => b.start - a.start || (a.id < b.id ? -1 : 1)); }
+  byId(id) { return this.#rows.get(id) ?? null; }
   get running() { return running(this.entries); }
   get sharing() { return { on: this.state !== 'off', state: this.state, message: null, waiting: this.#waiting }; }
   #tell() { this.dispatchEvent(new Event('change')); }

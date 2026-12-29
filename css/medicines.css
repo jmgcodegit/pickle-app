@@ -1,0 +1,31 @@
+/* Medicines: the list, one of them with its days, typing one in and holding it against its box. */
+:root { --medicine: #a3b48c; } :root[data-colours='day'] { --medicine: #58692f; } :root[data-colours='ember'] { --medicine: #8d6a3f; }
+.icon.medicine { color: var(--medicine); }
+.is-due { color: var(--accent); font-weight: 600; } .next-medicine.due-now > span { font-weight: 600; }
+.body.medicines { gap: 14px; } .body.medicines > * { flex: none; } .body.medicines ~ .foot .row.either > * { flex-basis: 7.4rem; } .medicines .card { gap: 12px; padding: 16px 18px; } .medicines > .stack, .medicines .medicine-fold > .stack { gap: 12px; }
+.medicine-heading { color: var(--accent); font-size: 1rem; font-weight: 600; padding-top: 6px; }
+.medicine { display: block; width: 100%; min-height: 48px; text-align: left; border-radius: 12px; } .medicine > span { display: flex; flex-direction: column; gap: 5px; overflow-wrap: anywhere; }
+.how-much { display: block; } .from-label { color: var(--accent); }
+.medicine-group, .medicine-day, .medicine-fold { display: flex; flex-direction: column; } .medicine-group { gap: 8px; } .medicine-group > .setting-row { margin-block: -4px; }
+.medicine-lines { display: flex; flex-direction: column; gap: 5px; }
+.medicines .setting-row { font-weight: 400; padding-inline: 0; } .medicines .setting-row b, .medicine-fold b, .day-row b { font-weight: 600; } .medicine-fold .fold-row { padding: 6px 0; } .medicine-fold > .stack { padding: 4px 0 10px; }
+.to-look-at { display: flex; gap: 12px; align-items: flex-start; } .to-look-at > .icon { flex: none; margin-top: .16em; } .to-look-at p { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.medicines .facts dd { overflow-wrap: anywhere; } .check .facts dd { font-size: 1.176rem; line-height: 1.35; font-weight: 600; } .check .facts { gap: 14px; }
+.day-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 6px 0; text-align: left; border-radius: 14px; } .day-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.icon.tick-picture { width: 1.55rem; height: 1.55rem; flex: none; }
+
+/* The paper list. The same time stays in the same place, though a day has fewer of them. */
+.tick-grid { display: flex; flex-direction: column; gap: 6px; container-type: inline-size; --most: 1; } .tick-grid.of-2 { --most: 2; } .tick-grid.of-3 { --most: 3; } .tick-grid.of-4 { --most: 4; }
+.tick-day { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); gap: 8px; align-items: center; } .tick-day > span { font-size: .882rem; } .tick-day > .is-today { color: var(--accent); font-weight: 600; }
+.tick-row { display: grid; grid-template-columns: repeat(var(--most), minmax(0, 1fr)); gap: 4px; } .tick-row .nothing { grid-column: 1 / -1; padding: 6px 0; }
+.tick-box { min-height: 62px; padding: 6px 2px; border: 1px solid var(--outline, var(--high)); border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--muted); font-size: .765rem; line-height: 1.25; text-align: center; }
+.tick-box.is-due { border: 2px solid var(--accent); color: var(--text); font-weight: 600; }
+@container (max-width: 15.5rem) { .tick-day { grid-template-columns: minmax(0, 1fr); gap: 4px; } .tick-grid.of-4 .tick-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* The fields. */
+.one-by-one > :is(.row, .wrap) { flex-direction: column; } .one-by-one .choice { flex: none; }
+.two-by-two > .wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.4rem, 1fr)); }
+.by-three, .by-three > .wrap { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(6.2rem, 1fr)); } .by-three:has(> .wrap) { display: block; }
+.by-four { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr)); }
+label.counted > .field { max-width: 12rem; }
+.sheet .foot > p { margin: 0; }

@@ -91,10 +91,10 @@ export function sinceLine(entries, since, now, { sleep = false } = {}) {
 
 /**
  * [entries] are all there are, because a question can be old. Without [since] it is about the last 12 hours.
- * @param {Entry[]} entries @param {{ now: number, since: number|null, baby: import('./format.js').Baby, sleep?: boolean, gapMinutes?: number, countFromStart?: boolean, pumping?: boolean }} about
+ * @param {Entry[]} entries @param {{ now: number, since: number|null, baby: import('./format.js').Baby, sleep?: boolean, gapMinutes?: number, countFromStart?: boolean, pumping?: boolean, tasks?: string[] }} about  tasks: what is to be done, a line each. Only a parent is told.
  *   pumping: whether this phone shows that. Only a parent is told then, never a midwife, who takes over the baby. @returns {Handover}
  */
-export function handover(entries, { now, since, baby, sleep = false, gapMinutes = 180, countFromStart = true, pumping = false }) {
+export function handover(entries, { now, since, baby, sleep = false, gapMinutes = 180, countFromStart = true, pumping = false, tasks = [] }) {
   const past = entries.filter((e) => !isAhead(e, now)).sort((a, b) => a.start - b.start || byId(a, b))
   const last = (test) => past.findLast(test)
   const from = since ?? now - BY_HAND
@@ -124,6 +124,7 @@ export function handover(entries, { now, since, baby, sleep = false, gapMinutes 
       next && ['Next feed', next],
       ['Last wet nappy', wet ? agoAndWhen(wet.start, now) : NONE_YET],
       ['Last poo', poo ? agoAndWhen(poo.start, now) + (poo.stool ? ` · ${label(poo.stool).toLowerCase()}` : '') : NONE_YET],
+      since !== null && tasks.length > 0 && ['To do', tasks.join('\n')],
       pumped && ['Last pump', [agoAndWhen(pumped.start, now), pumpedLine(pumpedIn(pumped))].filter(Boolean).join(' · ')],
       pumpNext && ['Next pump', nextWords(pumpNext, now).replace(/^Next pump:? /, '')],
     ].filter(Boolean).map(([name, value]) => ({ label: name, value })),

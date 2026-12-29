@@ -8,6 +8,7 @@ import { goToToday, openAddHere, turn } from './timeline.js';
 import { sideTapped } from './now.js';
 import { tracksPumping, tracksSleep } from './prefs.js';
 import { openPump } from './pump.js';
+import { openTasks } from './tasks.js';
 import { isPaused } from '../domain.js';
 
 const KEY = 'pickle-keys';
@@ -34,6 +35,7 @@ const LOG = [
   ['N', 'Note', openNote],
   ['X', 'Pump (express milk)', openPump, tracksPumping],
   ['Z', 'Asleep, or awake again', () => perform({ type: app.log.running.sleep ? 'stopSleep' : 'startSleep' }), () => tracksSleep() || app.log.running.sleep],
+  ['O', 'Open the to-do list', () => openTasks()],
   ['S', 'Say or type what happened', () => app.say()],
   ['U', 'Undo the last thing', undoLast],
 ];

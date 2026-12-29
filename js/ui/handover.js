@@ -6,8 +6,13 @@ import { choices, pill } from './bits.js';
 import { app, openSheet, refresh, tell } from './shell.js';
 import { gapMinutes } from './gap.js';
 import { tracksPumping, tracksSleep } from './prefs.js';
+import { medicinesTitle, standings } from './medicines.js';
+import { medicinesToHandOver } from '../medicinewords.js';
 import { HAND_TO, ONLY_LOGGED, QUESTIONS_TO_ASK, awaySince, closed, handover, handoverText, opened, putAway, sinceFor, sinceLine, visitsFrom, visitsText } from '../handover.js';
 import { MINUTE } from '../domain.js';
+import { listed } from '../people.js';
+import { tasksToHandOver } from '../tasks.js';
+import { board } from './taskwork.js';
 
 const OPEN = 'pickle-open';
 /** When the app was open here: three moments. Nothing else is remembered, and it never leaves the phone. */
@@ -42,7 +47,7 @@ export function sinceCard(log, now) {
     h('button', { class: 'round', 'aria-label': 'Put this away', onclick: done }, icon('x', 'muted', 'small'))) : null;
 }
 
-const PICTURES = { 'Feeding now': ['baby', 'feed'], 'Asleep now': ['moon', 'sleep'], 'Last feed': ['baby', 'feed'], 'Next side': ['arrow-left-right', 'feed'], 'Next feed': ['clock', 'feed'], 'Last wet nappy': ['droplet', 'wet'], 'Last poo': ['dirty', 'dirty'], 'Last pump': ['pump', 'pump'], 'Next pump': ['clock', 'pump'] };
+const PICTURES = { 'Feeding now': ['baby', 'feed'], 'Asleep now': ['moon', 'sleep'], 'Last feed': ['baby', 'feed'], 'Next side': ['arrow-left-right', 'feed'], 'Next feed': ['clock', 'feed'], 'Last wet nappy': ['droplet', 'wet'], 'Last poo': ['dirty', 'dirty'], 'To do': ['circle-check', 'accent'], 'Last pump': ['pump', 'pump'], 'Next pump': ['clock', 'pump'] };
 const NOTE = ['notebook-pen', 'note'];
 
 const TO = 'pickle-hand-to';
@@ -65,7 +70,8 @@ const takingOver = (parent, choose) => h('div', { class: 'stack', key: 'to' },
 /** The card for whoever takes over. [since] is when this phone was last here, if that was why it opened; else as far back as whoever takes over needs, which can be chosen. */
 export function openHandover(since = null) {
   let parent = handTo() === 'MIDWIFE' ? 'TWO_FEEDS' : handTo();
-  const facts = (now = Date.now()) => handover(app.log.entries, { now, since: since ?? sinceFor(handTo(), app.log.entries, now), baby: app.log.baby, sleep: tracksSleep(), gapMinutes: gapMinutes(), pumping: tracksPumping() });
+  const facts = (now = Date.now()) => handover(app.log.entries, { now, since: since ?? sinceFor(handTo(), app.log.entries, now), baby: app.log.baby, sleep: tracksSleep(), gapMinutes: gapMinutes(), pumping: tracksPumping(), tasks: tasks(now) });
+  const tasks = (now) => { const all = board(); return tasksToHandOver(all.list(now), (ids) => listed([...new Set(ids.map((it) => all.names.get(it)).filter(Boolean))]), now); };
   async function share() {
     const text = handoverText(facts());
     if (navigator.share) return void navigator.share({ text }).catch((error) => error.name === 'AbortError' || tell('Sharing didn’t open. Please try again.', { trouble: true }));
@@ -84,6 +90,8 @@ export function openHandover(since = null) {
         card.feeds && h('div', { class: 'stack' }, h('h2', { class: 'title' }, card.feeds.heading), h('p', null, card.feeds.total),
           h('dl', { class: 'told lines' }, card.feeds.list.map((it) => h('div', null, h('dt', null, it.label), h('dd', null, it.value)))), card.feeds.earlier && h('p', { class: 'muted small' }, card.feeds.earlier)),
         card.notes.length > 0 && h('div', { class: 'stack' }, h('h2', { class: 'title' }, 'Notes'), h('dl', { class: 'told notes' }, card.notes.map((it) => h('div', null, icon(...NOTE), h('div', null, h('dt', null, it.label), h('dd', null, it.value)))))),
+        // For a parent only, and never in the text that is sent.
+        (since !== null || handTo() !== 'MIDWIFE') && (() => { const lines = medicinesToHandOver(standings(), Date.now()); return lines.length > 0 && h('div', { class: 'stack', key: 'medicines' }, h('h2', { class: 'title' }, medicinesTitle()), lines.map((it) => h('p', { key: it }, it)), h('p', { class: 'muted small' }, 'Not in the text that is shared.')); })(),
         h('p', { class: 'muted small' }, ONLY_LOGGED)),
       h('div', { class: 'foot' }, h('div', { class: 'row' }, pill('Close', () => sheet.close(), { icon: 'x' }), pill(navigator.share ? 'Share as text' : 'Copy as text', share, { icon: navigator.share ? 'share-2' : 'copy', main: true, wide: true }))),
     ];

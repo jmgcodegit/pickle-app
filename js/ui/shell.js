@@ -83,8 +83,7 @@ export function refresh() {
   parts.page.className = columns ? 'beside' : screens[app.place].class;
   draw(parts.page, columns ? columns.map((name) => h('section', { class: `pane ${screens[name].class}`, 'data-of': name, 'aria-label': screens[name].name, key: name }, screens[name].view())) : screens[app.place].view());
   drawBanner();
-  const say = h('button', { class: 'say', 'aria-label': 'Say or type what happened', onclick: () => app.say() }, icon('mic'));
-  draw(parts.nav, ...(room() ? [say, ...PLACES.map(place), app.keysButton?.()].filter(Boolean) : [...PLACES.slice(0, 2).map(place), say, ...PLACES.slice(2).map(place)]));
+  draw(parts.nav, ...[...PLACES.map(place), room() && app.keysButton?.()].filter(Boolean));
   for (const sheet of sheets) sheet.draw();
 }
 
@@ -106,12 +105,14 @@ export function go(name, at = null) {
 /**
  * Something on top of the page. [view] returns its body and its foot, and is asked again whenever anything changes.
  * [onAway] can keep it open when it is dismissed with a tap beside it, by returning false.
- * [saves]: the main button in its foot is what Enter does (keys.js). [wide] has two columns where there is room.
+ * [saves]: the main button in its foot is what Enter does (keys.js). [wide] has two columns where there is room. [tells]: messages are shown in it, over its foot, and don't wait
+ * until it is closed.
  */
-export function openSheet(name, view, { whole = false, wide = false, saves = false, onAway = () => true, onClosed = () => {} } = {}) {
+export function openSheet(name, view, { whole = false, wide = false, saves = false, tells = false, onAway = () => true, onClosed = () => {} } = {}) {
   const dialog = h('dialog', { class: whole ? 'whole' : wide ? 'wide' : null, 'data-saves': saves, 'aria-label': name });
   const sheet = {
-    draw() { morphChildren(dialog, [h('div', { class: 'sheet', tabindex: '-1', autofocus: true }, view(sheet))]); },
+    draw() { morphChildren(dialog, [h('div', { class: 'sheet', tabindex: '-1', autofocus: true }, view(sheet)), tells && h('div', { class: 'over', role: 'status', 'aria-live': 'polite' }, sheet === sheets.at(-1) && banner && bannerCard())].filter(Boolean)); },
+    tells,
     close() { if (dialog.open) dialog.close(); },
     away() { if (onAway()) sheet.close(); else sheet.draw(); },
     dialog,
@@ -144,7 +145,7 @@ export function ask(heading, about, yes, onYes, { danger = false } = {}) {
 
 // Messages
 
-/** [about] is the entry it is about, [undo] is what domain.js made to take it back, [offer] is another button: [words, what it does].
+/** [about] is the entry it is about, [undo] is what domain.js made to take it back, or for what isn't an entry a function that does, and says whether that was still possible, [offer] is another button: [words, what it does].
  * [question] takes the place of the message, with two answers: { picture, title, words, yes, no, onYes, soft: neither answer is urged }. */
 export function tell(message, { about = null, undo = null, offer = null, question = null, trouble = false } = {}) {
   clearTimeout(banner?.timer);
@@ -183,21 +184,27 @@ function aboveButtons() {
 }
 
 function drawBanner() {
+  const sheet = sheets.at(-1);
+  if (sheet?.tells) { parts.banner.replaceChildren(); return void sheet.draw(); }
   if (!banner) return void parts.banner.replaceChildren();
+  const card = bannerCard();
+  if (!room()) card.style.bottom = `${aboveButtons()}px`;
+  draw(parts.banner, card);
+  if (room()) besideButtons(parts.banner.firstChild);
+}
+
+function bannerCard() {
   const { message, undo, offer, question, trouble, key } = banner;
-  const about = banner.about && (app.log.entries.find((it) => it.id === banner.about.id) ?? banner.about);
+  const about = banner.about && (app.log.byId(banner.about.id) ?? banner.about);
   const buttons = [
     undo && action('Undo', () => { dismiss(); takeBack(undo); }),
     offer ? action(offer[0], () => { dismiss(); offer[1](); }) : about && mayChange(about) && action('Edit', () => { dismiss(); app.edit(about); }),
     !undo && !offer && !about && h('button', { class: 'round', 'aria-label': 'Close', onclick: dismiss }, icon('x', 'muted')),
   ];
-  const card = question ? asking(question, undo, key) : h('div', { class: `banner${trouble ? ' trouble' : ''}`, key },
+  return question ? asking(question, undo, key) : h('div', { class: `banner${trouble ? ' trouble' : ''}`, key },
     h('div', { class: 'line' }, trouble ? icon('circle-alert', 'danger') : about && badge(about), h('p', { class: 'words' }, message), buttons),
     about?.kind === 'NAPPY' && about.dirty && undo && mayChange(about) && stoolChoices(about.stool, banner.others, (stool) => colour(about, stool, undo), () => { banner.others = true; drawBanner(); }),
   );
-  if (!room()) card.style.bottom = `${aboveButtons()}px`;
-  draw(parts.banner, card);
-  if (room()) besideButtons(parts.banner.firstChild);
 }
 
 const asking = ({ picture: [picture, tint], title, words, yes, no, onYes, soft = false }, undo, key) => h('div', { class: 'banner', key },
@@ -214,6 +221,11 @@ async function colour(nappy, stool, undo) {
 // Changing the log
 
 const trouble = (words) => tell(onThis(app.log.trouble ?? words), { trouble: true });
+
+/** Does [work], and says so if it couldn't be saved. */
+export async function trying(work) {
+  try { return await work(); } catch (error) { trouble(error instanceof NotSaved ? error.message : 'That couldn’t be saved. Please try again.'); return null; }
+}
 
 /** Writes what a tap, a sentence or the editor came to (see domain.js). True once it is safely on the phone. */
 export async function write({ save = [], remove = [] }) {
@@ -241,6 +253,7 @@ export async function carryOut(change, { quietly = false } = {}) {
     change = { ...change, message: `${change.message}. Sleep is shown again` };
     refresh();
   }
+  change = { ...change, undo: change.undo && asItIsCalled(change.undo), focus: change.focus && (app.log.byId(change.focus.id) ?? change.focus) };
   if (change.undo) latest = change.undo;
   if (quietly) return true;
   if (change.draft) tell(change.message, { undo: change.undo, offer: ['Add it', () => app.edit(change.draft, true)] });
@@ -248,13 +261,27 @@ export async function carryOut(change, { quietly = false } = {}) {
   return true;
 }
 
+/** Something was done that isn't an entry, such as a task: says so, and [undo] takes it back, resolving to whether that was still possible. */
+export function done(message, undo) {
+  latest = undo;
+  tell(message, { undo });
+}
+
 /** The latest change that can still be taken back, for whoever types or says "undo". */
 let latest = null;
 export const undoLast = () => (latest ? takeBack(latest) : tell('There’s nothing to undo'));
 
+/** An entry has another name once it has moved into the private space, or out of it. */
+function asItIsCalled(undo) {
+  const now = (id) => app.log.byId(id)?.id ?? id;
+  const named = (it) => ({ ...it, id: now(it.id) });
+  return { ...undo, restore: undo.restore.map(named), left: undo.left.map(named), remove: undo.remove.map(now) };
+}
+
 async function takeBack(undo) {
   latest = null;
-  const back = undoing(undo, app.log.entries, Date.now());
+  if (typeof undo === 'function') return trying(async () => tell((await undo()) ? 'Undone' : 'Not undone. It has been changed on another phone since'));
+  const back = undoing(asItIsCalled(undo), app.log.entries, Date.now());
   if (await write(back)) tell(back.message);
 }
 

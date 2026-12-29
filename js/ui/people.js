@@ -7,8 +7,10 @@ import { marks } from './marks.js';
 import { decider, isAdmin, mayDecide, onlyOwn } from './may.js';
 import { store } from './settings/saving.js';
 import { isTaken, listed } from '../people.js';
+import { board, book } from './taskwork.js';
 import { qr, qrPath } from '../qr.js';
 import { onThis } from './device.js';
+import { movesAlong } from './private.js';
 
 export const quiet = (...words) => h('p', { class: 'muted small' }, words.map(onThis));
 export const say = (...words) => h('p', null, words.map(onThis));
@@ -110,6 +112,10 @@ export function openCan(person) {
   ] : [
     h('div', { class: 'body' }, h('h2', { class: 'title' }, `What can ${person.name} change?`),
       options('What they can change', [['everything', 'Everything', 'Also what others added.'], ['own', 'Only what they add', 'They read everything and add to it.']], onlyOwn(marks(app.log).byId.get(ids()[0]) ?? person) ? 'own' : 'everything', (can) => store(app.log.allow(ids(), can))),
+      // Whoever can change everything sees all of them.
+      ids().length > 0 && onlyOwn(marks(app.log).byId.get(ids()[0]) ?? person) && h('div', { class: 'stack', key: 'tasks' }, say(`Which tasks does ${person.name} see?`),
+        options('Which tasks they see', [[false, 'Only theirs', 'Those for them and for anyone.'], [true, 'All tasks', 'But not those marked for only some.']], board().seesAll(ids()[0]), (all) => store(book().letSee(ids()[0], all))),
+        quiet('The others are only hidden on the screen.')),
       quiet('It counts once their phone has heard of it. An Android phone needs version 1.2.8 or newer for it.')),
     h('div', { class: 'foot' }, pill('Close', () => sheet.close())),
   ]);
@@ -139,6 +145,7 @@ export function openMove() {
         step('Everyone who should stay scans it on their own phone. Until they do, what they add doesn’t reach you. Then it comes along.'),
         step('Whoever you don’t show it to sees nothing you add from now on.')),
       say('They keep the log as it is on their phone now. What they could read so far can’t be taken back.'),
+      movesAlong() && say(movesAlong()),
       quiet('A reminder on another iPhone stops too, until that iPhone has joined again. If a key for AI help is shared with the log, it doesn’t come along. Whoever leaves may still have it, so make a new one and delete the old one.'),
       problem && h('div', { class: 'problem', role: 'alert' }, h('p', null, problem), h('p', null, 'Nothing has changed.'))),
     h('div', { class: 'foot' }, h('div', { class: 'row' }, pill('Back', () => sheet.close(), { disabled: working }), pill(working ? 'Making it' : 'Make a new invite', move, { main: true, wide: true, disabled: working }))),

@@ -28,6 +28,7 @@ export function backupLine(at, now, { on, state, waiting }) {
 
 export const backupSettings = () => category('backups', 'Backups', 'download', backupLine(lastSaved(), Date.now(), app.log.sharing), () => [
   quiet(device === 'computer' ? 'The log is kept in this browser. Clearing its data for this page, or removing the app, may delete it.' : 'Deleting Pickle from the Home Screen deletes the log on this phone.'),
+  app.log.privately.count > 0 && quiet('What this phone saves holds the private space too. Whoever can open the file can read it.'),
   pill('Save a backup', backUp, { icon: 'download' }),
   quiet(device === 'computer' ? 'The whole log as a file. The Android app can read it.' : 'The whole log as a file, to keep in Files or send to yourself. The Android app can read it.'),
 ]);

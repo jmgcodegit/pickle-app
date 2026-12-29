@@ -17,6 +17,9 @@ import { lookAtAdmin } from './ui/admin.js';
 import { keysButton, listenToKeys } from './ui/keys.js';
 import { listenToDragging } from './ui/drag.js';
 import { listenForPumping } from './ui/pump.js';
+import { listenForMedicines } from './ui/medicines.js';
+import { keepMedicineReminders } from './ui/medicineremind.js';
+import { listenForTasks } from './ui/tasks.js';
 import { TALL } from './ui/grid.js';
 
 const query = new URLSearchParams(location.search);
@@ -66,9 +69,11 @@ async function open() {
     listenToDragging(dayWindowShown, TALL);
     start({ now, timeline, list, summary, settings }, idle);
     listenForPumping(() => !busy());
+    listenForMedicines(() => !busy());
+    listenForTasks(() => !busy());
   };
   log.addEventListener('change', () => { refresh(); if (started) lookAtNames(busy); });
-  if (!app.pretending) keepReminders(log);
+  if (!app.pretending) { keepReminders(log); keepMedicineReminders(log); }
   const isNew = !log.sharing.on && !log.entries.length && !log.trouble && !(app.pretending ? query.get('pretend') !== 'first' : remembered('pickle-started'));
   if (isNew) alone(() => firstOpening(begin));
   else begin();

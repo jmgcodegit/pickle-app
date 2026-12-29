@@ -8,6 +8,7 @@ import { clockFields } from './clock.js';
 import { gapMinutes } from './gap.js';
 import { mayManage } from './may.js';
 import { openPumpPlan } from './pumpplan.js';
+import { whereItGoes } from './private.js';
 import { pumpTimer, setPumpTimer, setTracksPumping, tracksPumping } from './prefs.js';
 import { DAY, MINUTE, NOT_YET, amountStep, clock, dayAside, duration, entry, expectedFeed, lastWhole, ml, startAt, stopwatch, withTimes } from '../domain.js';
 import { asNote } from '../marked.js';
@@ -140,6 +141,7 @@ export function openPump() {
 
   const sheet = openSheet('Pump', () => [
     h('div', { class: 'body' }, h('div', { class: 'head' }, icon('pump', 'pump'), h('h2', { class: 'title' }, 'Pump')),
+      whereItGoes() && h('p', { class: 'muted small', key: 'where' }, whereItGoes()),
       fields(pumped, (it) => { pumped = it; sheet.draw(); }, little), start(Date.now()),
       canPlan && pill('Plan the next one', () => openPumpPlan(), { quiet: true })),
     h('div', { class: 'foot' }, timer

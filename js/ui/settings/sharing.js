@@ -12,11 +12,13 @@ import { store } from './saving.js';
 import { stopSharing } from '../../push.js';
 import { adminButtons, whoDecides } from '../admin.js';
 import { amAdmin, mayDecide } from '../may.js';
+import { privateQuestion, privateRow } from '../private.js';
 
 /** [names] are the others'. */
 export function sharingLine({ on, state, message, waiting }, names) {
   if (!on) return line('Not shared');
   if (state === 'trouble' || message) return line('Sharing needs a look', true);
+  if (on && privateQuestion()) return line(privateQuestion(), true);
   const how = state === 'offline' ? 'offline just now' : state !== 'live' ? 'connecting' : waiting ? 'sending' : 'up to date';
   return line(names.length ? `With ${listed(names)}, ${how}` : `Nobody else has joined yet, ${how}`);
 }
@@ -40,6 +42,7 @@ export function sharingSettings() {
       awaited.length > 0 && h('p', { class: 'small' }, waitingFor(awaited)),
       mayDecide() && pill('Invite someone', openInvite, { icon: 'qr-code' }),
       adminButtons(),
+      privateRow(),
       name,
       h('div', { class: 'quietly' }, pill('Scan a new invite', () => openJoin(undefined, true), { quiet: true }), mayDecide() && pill('Change who can see the log', openMove, { quiet: true }), pill('Stop sharing', stop, { quiet: true })),
     ];

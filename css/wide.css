@@ -8,7 +8,6 @@
 [data-room] #banner { position: absolute; }
 [data-room] nav { grid-area: 2 / 1; width: calc(88px + env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 10px; overflow: hidden auto; padding: 18px 6px max(16px, env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left)); }
 [data-room] nav .place { flex: none; width: 100%; min-height: 62px; justify-content: center; border-radius: 18px; font-size: min(.765rem, 17px); }
-[data-room] nav .say { align-self: center; margin: 0 0 14px; width: 64px; height: 64px; border: 0; }
 [data-room].typing nav { display: flex; }
 
 [data-room] #page.padded { padding-block: 28px 40px; }
@@ -86,7 +85,7 @@ nav .place.keys { margin-top: auto; } nav .keys kbd { min-width: 1.9rem; }
   [data-room] body { cursor: default; }
   [data-room] button:hover:not(:disabled, :active, .lane *, .slot *) { filter: brightness(1.1); }
   [data-room][data-colours='day'] button:hover:not(:disabled, :active) { filter: brightness(.965); }
-  [data-room] :is(.place, .link, .round, .entry, .fold-row, .away, .action, .pill.quiet, .ribbon, .setting-row, .person, .category h2 button):hover:not(:disabled) { background-color: color-mix(in srgb, var(--text) 7%, transparent); }
+  [data-room] :is(.place, .link, .round, .entry, .fold-row, .away, .action, .pill.quiet, .ribbon, .setting-row, .switch-row, .person, .category h2 button):hover:not(:disabled) { background-color: color-mix(in srgb, var(--text) 7%, transparent); }
   [data-room] .away { border-radius: 12px; }
   /* A click there adds something at that time. */
   [data-room] .grid .lane { cursor: copy; }

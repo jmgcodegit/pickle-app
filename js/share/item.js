@@ -1,8 +1,13 @@
 // One thing that travels: an entry, a deletion or a person, as { entry }, { gone: { id, at } } or { person: { id, name, updatedAt } }.
 // Since 1.2.6 also { push }: where and when a phone with this app wants to be reminded (js/push.js), since 1.2.13 another one with `pump` if it is about that too, and since 1.2.8
 // { role: { person, can: 'own'|'everything', by, updatedAt } }: what someone may do (js/rights.js), and since 1.2.11 { claim }, which travels as "admin":
-// who is the admin, and { phone: { person, knows, updatedAt } }: what the app on someone's phone keeps to. Older versions skip all four.
+// who is the admin, and { phone: { person, knows, updatedAt } }: what the app on someone's phone keeps to. Since 1.2.14 { device }
+// and { grant }: how a phone gets into the private space (handed.js), and { doc }, see js/share/doc.js: one of the small documents that
+// log.space() keeps for everyone, or its deletion. Older versions skip all seven.
 // A deletion takes the place of the entry it deletes. Read and written to the letter as the Android app does.
+
+import { fromBase64 } from './bytes.js'
+import { idOfDoc, plainDoc, readDoc } from './doc.js'
 
 const KINDS = ['BREAST', 'BOTTLE', 'SLEEP', 'NAPPY', 'NOTE']
 const SIDES = ['LEFT', 'RIGHT']
@@ -17,10 +22,13 @@ const LATEST = 4_102_444_800_000 // The year 2100, so times always make sense.
 
 export const idOfRole = (role) => `role-${role.person}`
 export const idOf = (item) =>
-  item.role ? idOfRole(item.role) : item.claim ? `admin-${item.claim.id}` : item.phone ? `phone-${item.phone.person}` : (item.entry ?? item.gone ?? item.person ?? item.push).id
-export const versionOf = (item) => item.entry?.updatedAt ?? item.gone?.at ?? (item.person ?? item.push ?? item.role ?? item.claim ?? item.phone).updatedAt
+  item.role ? idOfRole(item.role) : item.claim ? `admin-${item.claim.id}` : item.phone ? `phone-${item.phone.person}`
+  : item.device ? `device-${item.device.id}` : item.grant ? `grant-${item.grant.phone}` : item.doc ? idOfDoc(item.doc) : (item.entry ?? item.gone ?? item.person ?? item.push).id
+export const versionOf = (item) => item.entry?.updatedAt ?? item.gone?.at ?? (item.person ?? item.push ?? item.role ?? item.claim ?? item.phone ?? item.device ?? item.grant ?? item.doc).updatedAt
 /** Not part of the log itself: what this app keeps beside it. */
-export const isBeside = (item) => Boolean(item.push || item.role || item.claim || item.phone)
+export const isBeside = (item) => Boolean(item.push || item.role || item.claim || item.phone || isHanded(item) || item.doc)
+/** About the private space. */
+export const isHanded = (item) => Boolean(item.device || item.grant)
 
 /** What this app says it keeps to, as { phone }. 1: the admin. */
 export const KNOWS_ADMIN = 1
@@ -74,7 +82,8 @@ function each(list, read) {
 
 /** The entry in [o], all of it checked. What isn't known is left out. @throws */
 export function readEntry(o) {
-  const id = text(o, 'id', 100)
+  // Moving into the private space makes one a little longer than what older versions allow, but they never see it.
+  const id = text(o, 'id', 120)
   if (!id?.trim()) bad('id')
   const amount = o.amountMl instanceof Fraction ? o.amountMl.value : (o.amountMl ?? null)
   if (amount !== null && !(typeof amount === 'number' && amount >= 0 && amount <= MAX_ML)) bad('amount')
@@ -125,6 +134,8 @@ function readPush(o) {
     test: wholeOrNull(o, 'test'),
     // About when to pump, not about feeds. Then `minutes` is 0: versions from before pumping don't know this one, and would remind of a feed.
     pump: flag(o, 'pump') || null,
+    // About tasks: "mine", or "anyone" for those that anyone can do as well. Again `minutes` is 0.
+    tasks: ['mine', 'anyone'].includes(o.tasks) ? o.tasks : null,
   }
 }
 
@@ -151,6 +162,22 @@ const readClaim = (o) => ({
 /** @throws */
 const readPhone = (o) => ({ person: someone(o, 'person'), knows: long(o, 'knows'), updatedAt: long(o, 'updatedAt') })
 
+const named = (o, name) => { const id = string(o, name); return /^[A-Za-z0-9_.:-]{1,100}$/.test(id) ? id : bad(name) }
+const publicKey = (o, name) => { const key = string(o, name); return fromBase64(key)?.length === 65 ? key : bad(name) }
+
+/** A phone that can be let into the private space, and whose it is. @throws */
+const readDevice = (o) => ({ id: named(o, 'id'), person: named(o, 'person'), key: publicKey(o, 'key'), updatedAt: long(o, 'updatedAt') })
+
+/** The way in, for one phone. @throws */
+function readGrant(o) {
+  const box = string(o, 'box')
+  if (!box || box.length > 2_000) bad('box')
+  return {
+    phone: named(o, 'phone'), person: named(o, 'person'), space: named(o, 'space'), pumping: String(o.pumping).toLowerCase() === 'true', to: publicKey(o, 'to'), by: named(o, 'by'),
+    byPerson: named(o, 'byPerson'), byKey: publicKey(o, 'byKey'), once: publicKey(o, 'once'), box, updatedAt: long(o, 'updatedAt'),
+  }
+}
+
 /** As Android's own JSON writes it, which is particular about slashes. Half an emoji is escaped, so that it arrives as it was. */
 export const write = (value, indent) => JSON.stringify(value, null, indent).replaceAll('/', '\\/')
 
@@ -176,10 +203,10 @@ export const plainEntry = (e) => ({
 
 export const plainPerson = (p) => ({ id: p.id, name: p.name, updatedAt: p.updatedAt })
 
-/** [test] is only there once one has been asked for, and [pump] only if that is what it is about. */
+/** [test] is only there once one has been asked for, and [pump] or [tasks] only if that is what it is about. */
 const plainPush = (p) => ({
   id: p.id, updatedAt: p.updatedAt, on: p.on, endpoint: p.endpoint, p256dh: p.p256dh, auth: p.auth, vapidPublic: p.vapidPublic, vapidPrivate: p.vapidPrivate,
-  minutes: p.minutes, fromStart: p.fromStart, person: given(p.person), test: given(p.test), pump: p.pump || undefined,
+  minutes: p.minutes, fromStart: p.fromStart, person: given(p.person), test: given(p.test), pump: p.pump || undefined, tasks: given(p.tasks),
 })
 
 const plainRole = (r) => ({ person: r.person, can: r.can, by: r.by, updatedAt: r.updatedAt })
@@ -187,7 +214,15 @@ const plainRole = (r) => ({ person: r.person, can: r.can, by: r.by, updatedAt: r
 const plainClaim = (c) => ({ id: c.id, person: c.person, by: c.by, after: c.after, at: c.at, updatedAt: c.updatedAt })
 const plainPhone = (p) => ({ person: p.person, knows: p.knows, updatedAt: p.updatedAt })
 
-export function itemText({ entry, gone, person, push, role, claim, phone }) {
+const plainDevice = (d) => ({ id: d.id, person: d.person, key: d.key, updatedAt: d.updatedAt })
+const plainGrant = (g) => ({
+  phone: g.phone, person: g.person, space: g.space, pumping: g.pumping || undefined, to: g.to, by: g.by, byPerson: g.byPerson, byKey: g.byKey, once: g.once, box: g.box, updatedAt: g.updatedAt,
+})
+
+export function itemText({ entry, gone, person, push, role, claim, phone, device, grant, doc }) {
+  if (doc) return write({ doc: plainDoc(doc) })
+  if (device) return write({ device: plainDevice(device) })
+  if (grant) return write({ grant: plainGrant(grant) })
   if (claim) return write({ admin: plainClaim(claim) })
   if (phone) return write({ phone: plainPhone(phone) })
   if (role) return write({ role: plainRole(role) })
@@ -221,6 +256,10 @@ export function readItem(text) {
     if (isObject(root.role)) return { role: readRole(root.role) }
     if (isObject(root.admin)) return { claim: readClaim(root.admin) }
     if (isObject(root.phone)) return { phone: readPhone(root.phone) }
+    if (isObject(root.device)) return { device: readDevice(root.device) }
+    if (isObject(root.grant)) return { grant: readGrant(root.grant) }
+    const doc = readDoc(root.doc)
+    if (doc) return { doc }
   } catch {
     // Not for this version of the app.
   }
@@ -229,7 +268,7 @@ export function readItem(text) {
 
 /** What matters most first, for when there is a lot: who may do what, names, deletions, then entries from the newest. */
 export function inOrder(items) {
-  const rank = (item) => (item.role ? -2 : item.claim || item.phone ? -1 : item.person || item.push ? 0 : item.gone ? 1 : 2)
+  const rank = (item) => (item.role ? -2 : item.claim || item.phone || isHanded(item) ? -1 : item.person || item.push ? 0 : item.gone || item.doc ? 1 : 2)
   return [...items].sort((a, b) => rank(a) - rank(b) || (a.entry && b.entry ? b.entry.start - a.entry.start : 0))
 }
 

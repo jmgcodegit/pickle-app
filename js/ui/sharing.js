@@ -3,6 +3,7 @@ import { h } from './dom.js';
 import { icon } from './pictures.js';
 import { app, go } from './shell.js';
 import { onThis } from './device.js';
+import { privateQuestion } from './private.js';
 
 const WAIT = 5_000;
 let unsettledSince = null;
@@ -28,6 +29,8 @@ function wordsFor({ on, state, message, waiting }, others) {
 /** Nothing at all while sharing works, or has only just stopped. */
 export function sharingSign() {
   const { on, state, waiting } = app.log.sharing;
+  const asked = on && state !== 'trouble' && privateQuestion();
+  if (asked) return h('button', { class: 'link', onclick: () => go('settings', 'sharing') }, icon('circle-question-mark', 'muted', 'small'), asked);
   if (!on || (state === 'live' && !waiting)) { unsettledSince = null; return null; }
   unsettledSince ??= Date.now();
   if (state !== 'trouble' && Date.now() - unsettledSince < WAIT) return null;

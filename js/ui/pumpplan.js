@@ -6,6 +6,7 @@ import { app, carryOut, openSheet } from './shell.js';
 import { clockFields } from './clock.js';
 import { mayChange, mayManage } from './may.js';
 import { nextInWords } from './pump.js';
+import { whoSeesPumps } from './private.js';
 import { isRemindingToPump, pumpReminder } from './remind.js';
 import { sourcesRow } from './sources.js';
 import { MINUTE, capital, changeEntry, clock, dateOf, duration, entry, momentOf, saveEntry } from '../domain.js';
@@ -17,7 +18,6 @@ import { nextPumps, pumpPlanIn, pumpPlanNote } from '../pumping.js';
 const GAPS = [120, 150, 180, 240];
 const USUAL_NIGHT = { from: 23 * 60, to: 5 * 60, once: true };
 const USUAL_TIMES = [6, 9, 12, 15, 18, 21].map((hour) => hour * 60);
-const EVERYONE = 'Everyone who shares the log can see each pump, how much it was, and this plan.';
 
 const planNow = () => { const note = pumpPlanNote(app.log.entries); return note ? pumpPlanIn(note) : planOf(); };
 /** What the plan is, for its row in the settings. */
@@ -103,7 +103,7 @@ export function openPumpPlan() {
     const next = nextPumps(app.log.entries, now);
     return [
       h('div', { class: 'body pump-plan' }, h('h1', { class: 'large-title' }, 'Pumping plan'), next && coming(next, now), mayManage() ? planning(plan) : !next && h('p', { class: 'muted' }, 'There is no plan yet.'),
-        (isPlanned(plan) || isRemindingToPump()) && pumpReminder(), h('p', { class: 'muted small' }, EVERYONE), advice()),
+        (isPlanned(plan) || isRemindingToPump()) && pumpReminder(), h('p', { class: 'muted small' }, whoSeesPumps()), advice()),
       h('div', { class: 'foot' }, pill('Close', () => sheet.close(), { icon: 'x' })),
     ];
   }, { whole: true });

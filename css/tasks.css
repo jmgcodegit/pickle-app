@@ -1,0 +1,31 @@
+/* Tasks: the list, one of them, and changing one; and the line on the first screen, which looks like the one for the next pump (css/pump.css). */
+.is-accent { color: var(--accent); }
+.now > .below { margin-top: 12px; display: flex; flex-direction: column; }
+.top-row { flex: none; display: flex; align-items: center; gap: 4px; padding: 14px 8px 2px 20px; } .top-row:has(> .round:first-child) { padding-left: 6px; }
+.top-row h1 { flex: 1; min-width: 0; overflow-wrap: anywhere; } .top-row .round { width: 56px; height: 56px; }
+.whole .sheet .top-row ~ .body { padding-top: 10px; }
+.body.tasks { gap: 14px; } .body.tasks > section { display: flex; flex-direction: column; } .body.tasks h2 { padding-bottom: 2px; }
+.task { display: flex; align-items: flex-start; margin-left: -14px; } .task > .round { width: 56px; height: 56px; } .task > .round .icon, .step-row .icon { width: 1.65rem; height: 1.65rem; }
+.task > .words { flex: 1; min-width: 0; min-height: 56px; padding: 9px 4px; text-align: left; overflow-wrap: anywhere; display: flex; flex-direction: column; justify-content: center; }
+.was-done > .words b, .was-done.step-row > span { color: var(--muted); }
+.body.tasks > section > .setting-row { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 16px; text-align: left; font-weight: 600; } .body.tasks .setting-row > span { flex: 1; min-width: 0; }
+.tasks-fold { flex: none; } .tasks-fold > div { padding: 4px 0 8px; } .tasks-fold > .card { margin-top: 4px; }
+.new-task { display: flex; gap: 8px; align-items: center; } .new-task .field { flex: 1; min-width: 0; }
+.round.add { width: 56px; height: 56px; border-radius: 16px; background: var(--accent); color: var(--on-accent); }
+
+.one-task .about { display: flex; flex-direction: column; gap: 2px; }
+.how-to { gap: 8px; } .how-to > div:not(.how) { margin-inline: -10px; }
+.step-row { width: 100%; min-height: 48px; padding: 9px 10px; border-radius: 14px; display: flex; align-items: flex-start; gap: 14px; text-align: left; } .step-row:disabled { opacity: 1; } .step-row > span { flex: 1; min-width: 0; padding-top: 1px; overflow-wrap: anywhere; }
+.how .away { color: var(--muted); min-height: 48px; } .as-typed { white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.ask-one { gap: 12px; } .ask-one .choice, .editor-of-task .choice { min-height: 56px; }
+.editor-of-task { gap: 22px; } .editor-of-task .wrap, .ask-one .wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.4rem, 1fr)); }
+.ask-one .wrap { grid-template-columns: repeat(auto-fit, minmax(6.2rem, 1fr)); } .editor-of-task .wrap:is([aria-label='How many'], [aria-label='Which days']) { grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr)); }
+
+/* A message in a window that stays open, over its foot. */
+dialog > .over { position: absolute; z-index: 10; left: 0; right: 0; bottom: 0; padding: 0 12px calc(max(16px, env(safe-area-inset-bottom)) + 84px); pointer-events: none; }
+dialog > .over .banner { position: static; max-width: 38rem; pointer-events: auto; }
+dl.told dd b { white-space: pre-line; }
+/* The last row can be scrolled out from under it. */
+dialog:has(> .over > .banner) .sheet .body { padding-bottom: 96px; }
+[data-room] .top-row { padding: 22px 20px 0 32px; } [data-room] .top-row:has(> .round:first-child) { padding-left: 14px; }
+.editor-of-task .stack > .wrap + p { margin-top: 6px; }

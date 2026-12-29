@@ -48,9 +48,9 @@ export function adminOf(claims) {
 const SILENT = 14 * DAY
 
 /** Someone with a new phone has a new id, and is still the same person, by their name. */
-function samePerson(one, other, people) {
+export function samePerson(one, other, people) {
   const name = (id) => people.find((it) => it.id === id)?.name.trim().toLowerCase() ?? ''
-  return Boolean(name(one)) && name(one) === name(other)
+  return one === other || (Boolean(name(one)) && name(one) === name(other))
 }
 
 /**

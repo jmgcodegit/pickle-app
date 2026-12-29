@@ -17,7 +17,7 @@
 .later dl > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; } .later dt { min-width: 5.2rem; } .later dd { flex: 1 1 11rem; font-weight: 600; }
 .planning { gap: 12px; } .choice.of-day { flex: 0 1 auto; padding-inline: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; } .choice.of-day:disabled { opacity: 1; }
 .pump-plan > .card { gap: 12px; } .quoted { display: flex; flex-direction: column; gap: 2px; } .quoted blockquote { margin: 0; }
-.now > .next-pump { margin-top: 12px; }
+.now > .next-lines { margin-top: 12px; }
 /* As large as fits beside each other on a small phone with large letters. */
 .pumped .numbers { grid-template-columns: auto 1fr; column-gap: 32px; } .pumped .numbers b { font-size: min(2.35rem, 10.5vw); }
 .pumped .next-pump { margin-bottom: -8px; }
